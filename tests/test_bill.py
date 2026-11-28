@@ -26,7 +26,12 @@
 
 import pytest
 
-from custom_components.inbw_water.bill import BillFormatError, YearlyBill, parse_bill
+from custom_components.inbw_water.bill import (
+    BillFormatError,
+    YearlyBill,
+    _line,
+    parse_bill,
+)
 from custom_components.inbw_water.bill_pdf import BillPdfError, pdf_rows
 
 from .bill_pdf import advance_bill, raw_pdf, yearly_bill
@@ -184,3 +189,15 @@ def test_a_stream_pypdf_cannot_decode_is_refused() -> None:
     )
     with pytest.raises(BillPdfError):
         pdf_rows(data)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "price", "total"),
+    [("150", "0,03390", "5,08"), ("150", "0,03390", "5,09"), ("365", "0,14300", "52,20")],
+)
+def test_a_line_on_a_half_cent_rounds_either_way(
+    quantity: str, price: str, total: str
+) -> None:
+    """Whichever way the bill rounds a half cent, the line adds up."""
+    cells = ["Ligne", quantity, "m³", price, total, "(1)", "0,000"]
+    assert _line("other", cells, {"1": 0.06}).total == float(total.replace(",", "."))

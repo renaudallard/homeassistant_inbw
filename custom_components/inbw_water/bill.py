@@ -45,7 +45,8 @@ from typing import Any
 from .portal import month_of
 
 # What a printed amount may be off by from what its parts give: the bill
-# rounds each line to the cent before adding them up.
+# rounds each line to the cent before adding them up. A line is held to its
+# unrounded quantity times price, so a half cent rounds either way.
 CENT = 0.0051
 # Lines with VAT are printed to a tenth of a cent.
 MILLI = 0.0011
@@ -233,7 +234,7 @@ def _line(section: str, cells: list[str], rates: dict[str, float]) -> BillLine:
         vat=rates.get(code.group(1), -1.0),
         total_incl=_number(incl_text),
     )
-    if abs(round(line.quantity * line.unit_price, 2) - line.total) > CENT:
+    if abs(line.quantity * line.unit_price - line.total) > CENT:
         raise BillFormatError(f"line does not add up: {label[:80]}")
     return line
 
