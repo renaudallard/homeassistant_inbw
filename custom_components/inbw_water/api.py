@@ -199,8 +199,7 @@ class InbwClient:
             self._signed_in = True
             return
         if target == LOGIN or (
-            status == 200
-            and kind.startswith("text/html")
+            kind.startswith("text/html")
             and portal.is_login_page(body.decode("utf-8", "replace"))
         ):
             self.refused = True

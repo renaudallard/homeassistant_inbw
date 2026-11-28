@@ -51,7 +51,7 @@ class Portal:
         self.gzip = False
         self.reply_status = 302
         self.rename: tuple[str, str] | None = None
-        self.refuse_in_place = False
+        self.refuse_in_place: int | None = None
         self.after_post = "/client/releve-d-index/4242"
         self.post_encoding = ""
 
@@ -77,8 +77,12 @@ class Portal:
         form = await request.post()
         self.logins += 1
         if form.get("_csrf_token") != "t1" or form.get("_password") != self.password:
-            if self.refuse_in_place:
-                return web.Response(text=LOGIN_PAGE, content_type="text/html")
+            if self.refuse_in_place is not None:
+                return web.Response(
+                    status=self.refuse_in_place,
+                    text=LOGIN_PAGE,
+                    content_type="text/html",
+                )
             raise web.HTTPFound("/login")
         session = f"s{self.logins}"
         self.sessions.add(session)
@@ -169,9 +173,9 @@ async def test_a_refused_password_is_not_sent_again(
     assert stand_in.logins == 1
 
 
-@pytest.mark.parametrize("in_place", [False, True])
+@pytest.mark.parametrize("in_place", [None, 200, 422])
 async def test_any_bounce_to_the_form_is_a_refusal(
-    portal: tuple[Portal, ClientSession], in_place: bool
+    portal: tuple[Portal, ClientSession], in_place: int | None
 ) -> None:
     """The form coming back, by a redirect or in the reply, saying nothing of why."""
     stand_in, session = portal
