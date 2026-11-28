@@ -167,7 +167,7 @@ def test_reading_form_without_its_flag_is_refused() -> None:
 
 
 def test_login_pages() -> None:
-    """The sign in form and its refusal are told apart from other pages."""
+    """The sign in form is told apart from other pages."""
     login = (
         '<form><input name="_password"><input name="_csrf_token" value="abc"></form>'
     )

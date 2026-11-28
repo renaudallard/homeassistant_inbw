@@ -493,7 +493,7 @@ async def test_a_price_entry_for_another_utility_is_not_asked(
 
 
 async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
-    """No meter, or no request, sends nothing; a request sends whole m³."""
+    """No meter, or no request, fails with why; a request sends whole m³."""
     entry = await _setup(hass)
     button = f"button.{PREFIX}_submit_reading"
     with pytest.raises(HomeAssistantError, match="No water meter sensor"):
@@ -506,11 +506,11 @@ async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
         entry, options={CONF_CONNECTIONS: {"4242": {CONF_METER: "sensor.water"}}}
     )
     await hass.async_block_till_done(wait_background_tasks=True)
+    # The client refuses outside a request (see test_api); the press says why.
     with pytest.raises(HomeAssistantError, match="not asking for a reading"):
         await hass.services.async_call(
             "button", "press", {"entity_id": button}, blocking=True
         )
-    assert FakeClient.instances[-1].readings == []
 
     FakeClient.requested = True
     await hass.services.async_call(
