@@ -32,9 +32,10 @@ period cost, the advances already invoiced and what is left to pay.
 
 A bill is taken whole or not at all. Every line has to be its quantity
 times its unit price, with its VAT, every block has to add up to the
-subtotal printed under it, the blocks to the cost of the period, and each
-tier block to the volume billed. A row of the table this does not know
-refuses the bill, naming the row, rather than leaving a line out.
+subtotal printed under it, the blocks to the cost of the period, with and
+without VAT, each tier block to the volume billed, and the VAT table to the
+total. A row of the table this does not know refuses the bill, naming the
+row, rather than leaving a line out.
 """
 
 from dataclasses import asdict, dataclass
@@ -254,15 +255,17 @@ def _after(rows: list[list[str]], first: str) -> int:
     raise BillFormatError(f"no {first} in the bill")
 
 
-def _vat_rates(rows: list[list[str]]) -> dict[str, float]:
-    """Return the VAT rate of each code, from the table under the lines."""
-    rates: dict[str, float] = {}
+def _vat_table(rows: list[list[str]]) -> list[tuple[str, float, float, float]]:
+    """Return the code, rate, base and VAT of each row of the VAT table."""
+    table: list[tuple[str, float, float, float]] = []
     for row in rows[_after(rows, "Code") :]:
         if len(row) == 4 and row[0].isdigit() and (rate := _RATE.fullmatch(row[1])):
-            rates[row[0]] = int(rate.group(1)) / 100
-    if not rates:
+            table.append(
+                (row[0], int(rate.group(1)) / 100, _number(row[2]), _number(row[3]))
+            )
+    if not table:
         raise BillFormatError("no VAT rate in the bill")
-    return rates
+    return table
 
 
 def _readings(rows: list[list[str]]) -> tuple[list[Reading], int, int]:
@@ -369,7 +372,8 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
     kind, connection, meter, reference = _header(rows)
     number, _, issued_text = reference.partition("|")
     readings, days, volume = _readings(rows)
-    rates = _vat_rates(rows)
+    table = _vat_table(rows)
+    rates = {code: rate for code, rate, _, _ in table}
 
     lines: list[BillLine] = []
     subtotals: dict[str, tuple[float, float]] = {}
@@ -399,6 +403,10 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
     cost, cost_incl = _number(cost_row[1]), _number(cost_row[2])
     if abs(sum(excl for excl, _ in subtotals.values()) - cost) > CENT:
         raise BillFormatError("the blocks do not add up to the cost of the period")
+    # inBW rounds each line with VAT to the cent before adding them up.
+    exact = sum(line.total * (1 + line.vat) for line in lines)
+    if abs(exact - cost_incl) > CENT * len(lines):
+        raise BillFormatError("the cost with VAT is not the lines with their VAT")
 
     advances_excl = advances = 0.0
     total_excl = total_incl = None
@@ -413,6 +421,13 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
         raise BillFormatError("the total is not the cost less the advances")
     if abs(total_incl - advances - cost_incl) > TOTAL_SLACK:
         raise BillFormatError("the cost with VAT is not the total plus the advances")
+    # The VAT table taxes what is left once the advances are taken off.
+    if abs(sum(base for _, _, base, _ in table) - total_excl) > CENT or any(
+        abs(base * rate - vat) > CENT for _, rate, base, vat in table
+    ):
+        raise BillFormatError("the VAT table does not tax the total")
+    if abs(total_excl + sum(vat for _, _, _, vat in table) - total_incl) > CENT:
+        raise BillFormatError("the total with VAT is not the total plus its VAT")
     if sum(reading.volume for reading in readings) != volume:
         raise BillFormatError("the readings do not add up to the volume billed")
     for reading in readings:

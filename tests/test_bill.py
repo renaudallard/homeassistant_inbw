@@ -113,6 +113,12 @@ def test_bill_survives_the_store() -> None:
         ({"949,43": "949,53"}, "cost of the period"),
         ({"250,85": "250,95"}, "the total is not"),
         ({"1.006,39": "1.016,39"}, "the cost with VAT"),
+        (
+            {"1.006,39": "1.106,39", "265,90": "365,90", "15,05": "115,05"},
+            "the lines with their VAT",
+        ),
+        ({"15,05": "15,15"}, "VAT table"),
+        ({"265,90": "265,91"}, "the total with VAT"),
         ({"363": "364"}, "days billed"),
         ({"(1)": "(2)"}, "unknown VAT code"),
         ({"m³": "l"}, "unknown row"),

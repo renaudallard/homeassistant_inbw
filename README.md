@@ -103,9 +103,9 @@ intermédiaire") hold no reading and are not read.
 
 A bill is taken whole or not at all. Every line has to be its quantity times
 its unit price, with its VAT; every block has to add up to the subtotal
-printed under it, the blocks to the cost of the period, and each tier block
-to the volume billed; the readings have to give that volume and the days
-between them. A bill that does not, or that holds a row this does not know,
+printed under it, the blocks to the cost of the period with and without VAT,
+each tier block to the volume billed, and the VAT table to the total; the
+readings have to give that volume and the days between them. A bill that does not, or that holds a row this does not know,
 is refused rather than shown with figures that may be wrong, and is not
 fetched again: the sensor shows the bill before it, and `last_error` names
 the one refused.
