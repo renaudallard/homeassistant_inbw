@@ -34,6 +34,7 @@
     },
     "abort": {
       "already_configured": "Diese Anmeldung ist bereits eingerichtet.",
+      "already_in_progress": "Für diese Anmeldung läuft bereits eine Einrichtung.",
       "login_in_use": "Ein anderer Eintrag verwendet diese Anmeldung bereits.",
       "reauth_successful": "Das Passwort wurde aktualisiert.",
       "reconfigure_successful": "Die Anmeldung wurde aktualisiert."

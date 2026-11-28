@@ -34,6 +34,7 @@
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",
+      "already_in_progress": "Une configuration de ce compte est déjà en cours.",
       "login_in_use": "Une autre entrée utilise déjà ce compte.",
       "reauth_successful": "Le mot de passe a été mis à jour.",
       "reconfigure_successful": "La connexion a été mise à jour."

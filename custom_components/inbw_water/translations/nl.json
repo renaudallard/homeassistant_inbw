@@ -34,6 +34,7 @@
     },
     "abort": {
       "already_configured": "Deze aanmelding is al ingesteld.",
+      "already_in_progress": "Er loopt al een configuratie voor deze aanmelding.",
       "login_in_use": "Een andere entry gebruikt die aanmelding al.",
       "reauth_successful": "Het wachtwoord is bijgewerkt.",
       "reconfigure_successful": "De aanmelding is bijgewerkt."

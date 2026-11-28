@@ -34,6 +34,7 @@
     },
     "abort": {
       "already_configured": "This login is already set up.",
+      "already_in_progress": "A setup of this login is already in progress.",
       "login_in_use": "Another entry already uses that login.",
       "reauth_successful": "The password was updated.",
       "reconfigure_successful": "The login was updated."
