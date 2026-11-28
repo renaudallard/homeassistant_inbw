@@ -214,8 +214,8 @@ advances, and says a reading sent then is not used. So
 black digits of the meter, dated today, only while a reading is asked for;
 otherwise the press fails with the reason and nothing is sent. It is never
 sent by itself. A reading below the last index billed is refused before it
-is sent, and so is one far above what the last bill's pace allows, such as
-litres shown without their unit.
+is sent, and once a yearly bill gives the pace, so is one far above what it
+allows, such as litres shown without their unit.
 
 ## Diagnostics and privacy
 
