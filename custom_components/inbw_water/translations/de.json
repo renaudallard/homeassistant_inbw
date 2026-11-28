@@ -29,7 +29,8 @@
       "invalid_auth": "Das Portal hat die E-Mail-Adresse oder das Passwort abgelehnt.",
       "sign_in_failed": "Das Portal hat die Anmeldung nicht abgeschlossen. Versuchen Sie es später erneut.",
       "cannot_connect": "Das Portal ist nicht erreichbar.",
-      "no_connections": "Das Konto führt keinen Wasseranschluss."
+      "no_connections": "Das Konto führt keinen Wasseranschluss.",
+      "other_connections": "Die neue Anmeldung erreicht nicht alle Anschlüsse dieses Eintrags."
     },
     "abort": {
       "already_configured": "Diese Anmeldung ist bereits eingerichtet.",

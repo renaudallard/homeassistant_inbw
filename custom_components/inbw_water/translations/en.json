@@ -29,7 +29,8 @@
       "invalid_auth": "The portal refused the email address or password.",
       "sign_in_failed": "The portal did not complete the sign in. Try again later.",
       "cannot_connect": "The portal could not be reached.",
-      "no_connections": "The account lists no water connection."
+      "no_connections": "The account lists no water connection.",
+      "other_connections": "The new login does not reach every connection of this entry."
     },
     "abort": {
       "already_configured": "This login is already set up.",

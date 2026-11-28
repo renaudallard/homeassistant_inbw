@@ -47,7 +47,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import selector
+from homeassistant.helpers import device_registry as dr, selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import InbwAuthError, InbwClient, InbwConnectionError
@@ -102,6 +102,17 @@ def login_title(email: str) -> str:
     return f"{mask(mailbox)}@{mask(name)}.{top}"
 
 
+def _known_numbers(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
+    """Return the connection numbers an entry has devices for."""
+    prefix = f"{entry.entry_id}_"
+    return {
+        key.removeprefix(prefix)
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        for domain, key in device.identifiers
+        if domain == DOMAIN and key.startswith(prefix)
+    }
+
+
 async def _async_try(
     hass: HomeAssistant, email: str, password: str
 ) -> tuple[list[Connection] | None, str | None]:
@@ -145,6 +156,11 @@ class InbwConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = error
             elif not connections:
                 errors["base"] = "no_connections"
+            elif reconfigure and not _known_numbers(
+                self.hass, self._get_reconfigure_entry()
+            ) <= {connection.number for connection in connections}:
+                # Another account's login would take away the devices.
+                errors["base"] = "other_connections"
             elif reconfigure:
                 entry = self._get_reconfigure_entry()
                 if self.unique_id != entry.unique_id:

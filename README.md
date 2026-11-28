@@ -71,7 +71,8 @@ connection the account lists gets a device, named after its meter.
 
 The entry is titled with a masked form of your email address, such as
 `s•••@e•••.com`, because Home Assistant writes entry titles into its own log
-lines. *Reconfigure* changes the login; a password the portal stops
+lines. *Reconfigure* changes the login, which has to reach the same
+connections; a password the portal stops
 accepting raises a reauthentication prompt, and the refused password is not
 sent again until the entry is set up again, so failures cannot add up to a
 locked account. Any sign in the portal answers with its sign in form again

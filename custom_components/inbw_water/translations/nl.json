@@ -29,7 +29,8 @@
       "invalid_auth": "Het portaal weigerde het e-mailadres of wachtwoord.",
       "sign_in_failed": "Het portaal rondde de aanmelding niet af. Probeer later opnieuw.",
       "cannot_connect": "Het portaal is niet bereikbaar.",
-      "no_connections": "Het account heeft geen wateraansluiting."
+      "no_connections": "Het account heeft geen wateraansluiting.",
+      "other_connections": "De nieuwe aanmelding bereikt niet alle aansluitingen van deze entry."
     },
     "abort": {
       "already_configured": "Deze aanmelding is al ingesteld.",

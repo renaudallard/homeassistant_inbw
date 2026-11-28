@@ -29,7 +29,8 @@
       "invalid_auth": "Le portail a refusé l'adresse email ou le mot de passe.",
       "sign_in_failed": "Le portail n'a pas terminé la connexion. Réessayez plus tard.",
       "cannot_connect": "Le portail est injoignable.",
-      "no_connections": "Le compte ne compte aucun raccordement d'eau."
+      "no_connections": "Le compte ne compte aucun raccordement d'eau.",
+      "other_connections": "Le nouveau compte n'accède pas à tous les raccordements de cette entrée."
     },
     "abort": {
       "already_configured": "Ce compte est déjà configuré.",

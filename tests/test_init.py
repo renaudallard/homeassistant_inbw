@@ -269,6 +269,27 @@ async def test_a_login_set_up_twice_is_refused(hass: HomeAssistant) -> None:
     assert result["reason"] == "already_configured"
 
 
+async def test_reconfigure_keeps_to_the_same_connections(hass: HomeAssistant) -> None:
+    """A login reaching other connections is refused; the same ones are taken."""
+    entry = await _setup(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    FakeClient.connections = [Connection(id="1", number="YY00000001", meter="1")]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: "other@example.com", CONF_PASSWORD: "pw"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "other_connections"}
+    FakeClient.connections = [CONNECTION]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: "other@example.com", CONF_PASSWORD: "pw2"}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.unique_id == "other@example.com"
+    assert entry.data[CONF_PASSWORD] == "pw2"
+
+
 async def test_entities_show_the_bill_and_the_advances(hass: HomeAssistant) -> None:
     """After the first read the bill, the advance and the request are shown."""
     await _setup(hass)
