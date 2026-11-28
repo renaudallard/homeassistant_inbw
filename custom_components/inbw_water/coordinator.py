@@ -78,7 +78,7 @@ MAX_DOWNLOADS = 3
 CHECK_FOR = timedelta(hours=24)
 # What an error kept for an attribute is cut to.
 ERROR_CHARS = 300
-# be_water_prices prices days up to yesterday in Belgium.
+# The portal dates readings, and be_water_prices prices days, in Belgium.
 BELGIUM = ZoneInfo("Europe/Brussels")
 
 
@@ -456,7 +456,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         try:
             # The portal takes whole m³, the black digits of the meter.
             await self.client.async_submit_reading(
-                connection, dt_util.now().date(), math.floor(volume)
+                connection, dt_util.now(BELGIUM).date(), math.floor(volume)
             )
         except InbwReadingError as err:
             raise HomeAssistantError(
@@ -487,7 +487,11 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             return
         meter = self.options(state.connection.id).get(CONF_METER)
         state.advance = estimate(
-            bill, advances, rates, meter_volume(self.hass, meter), dt_util.now().date()
+            bill,
+            advances,
+            rates,
+            meter_volume(self.hass, meter),
+            dt_util.now(BELGIUM).date(),
         )
         if advances.remaining <= 0:
             state.advance_error = "no advance left before the reading"
