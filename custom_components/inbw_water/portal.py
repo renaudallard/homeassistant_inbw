@@ -93,6 +93,7 @@ _AMOUNT = re.compile(r"-?\d{1,9}(?:\.\d{1,4})?", re.ASCII)
 _SEQRAC = re.compile(r"/client/mes_factures/(\d{1,12})", re.ASCII)
 PDF_PATH = re.compile(r"/client/mes_factures/(\d{1,15})/pdf", re.ASCII)
 _WAITING = re.compile(r"IS_WAITING_INDEX\s*=\s*(true|false)\b")
+_COUNT = re.compile(r"\d{1,2}", re.ASCII)
 _INDEX = re.compile(r"(\d{1,9})\s*m³", re.ASCII)
 _MONTHS = {
     "janvier": 1,
@@ -252,9 +253,12 @@ def advances(markup: str) -> Advances:
         frequency = pairs["Fréquence des acomptes"]
         value = amount(pairs["Montant de l’acompte (TVAC)"])
         invoiced = amount(pairs["Somme des acomptes déjà facturés (TVAC)"])
-        remaining = int(pairs["Nombre d'acomptes restant à facturer"])
+        count = _COUNT.fullmatch(pairs["Nombre d'acomptes restant à facturer"])
     except (KeyError, ValueError) as err:
         raise PortalFormatError(f"advances page without {err}") from None
+    if count is None:
+        raise PortalFormatError("advances page without a count of advances left")
+    remaining = int(count.group())
     return Advances(
         frequency=frequency,
         amount=value,

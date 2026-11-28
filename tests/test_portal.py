@@ -142,6 +142,17 @@ def test_advances() -> None:
     )
 
 
+@pytest.mark.parametrize("count", ["1" + "0" * 400, "\u0663", "-1"])
+def test_advances_left_of_no_plausible_count_are_refused(count: str) -> None:
+    """A count no page prints is a page of another shape, not a huge number."""
+    page = ADVANCES.replace(
+        '<span class="data-list__data">3</span>',
+        f'<span class="data-list__data">{count}</span>',
+    )
+    with pytest.raises(portal.PortalFormatError):
+        portal.advances(page)
+
+
 @pytest.mark.parametrize("waiting", [True, False])
 def test_reading_form(waiting: bool) -> None:
     """The page's own flag says whether a reading is asked for."""
