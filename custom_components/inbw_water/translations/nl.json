@@ -51,7 +51,7 @@
       },
       "connection": {
         "title": "Meter {meter}",
-        "description": "Beide zijn optioneel. De metersensor stuurt een meterstand wanneer inBW erom vraagt, en laat de schatting van het voorschot je verbruik volgen. De prijsentry toetst de jaarfactuur aan de be_water_prices-integratie.",
+        "description": "Beide zijn optioneel. De metersensor geeft de meterstand die de knop verstuurt wanneer inBW erom vraagt, en laat de schatting van het voorschot je verbruik volgen. De prijsentry toetst de jaarfactuur aan de be_water_prices-integratie.",
         "data": {
           "meter": "Watermetersensor",
           "price_entry": "be_water_prices-entry"

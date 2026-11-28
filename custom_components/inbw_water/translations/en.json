@@ -51,7 +51,7 @@
       },
       "connection": {
         "title": "Meter {meter}",
-        "description": "Both are optional. The meter sensor sends a reading when inBW asks for one, and makes the advance estimate follow your use. The price entry checks the yearly bill against the be_water_prices integration.",
+        "description": "Both are optional. The meter sensor gives the index the button sends when inBW asks for a reading, and makes the advance estimate follow your use. The price entry checks the yearly bill against the be_water_prices integration.",
         "data": {
           "meter": "Water meter sensor",
           "price_entry": "be_water_prices entry"

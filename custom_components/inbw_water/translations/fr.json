@@ -51,7 +51,7 @@
       },
       "connection": {
         "title": "Compteur {meter}",
-        "description": "Les deux sont facultatifs. Le capteur du compteur envoie un relevé quand inBW en demande un, et fait suivre votre consommation à l'estimation de l'acompte. L'entrée de prix vérifie la facture annuelle avec l'intégration be_water_prices.",
+        "description": "Les deux sont facultatifs. Le capteur du compteur donne l'index que le bouton envoie quand inBW demande un relevé, et fait suivre votre consommation à l'estimation de l'acompte. L'entrée de prix vérifie la facture annuelle avec l'intégration be_water_prices.",
         "data": {
           "meter": "Capteur du compteur d'eau",
           "price_entry": "Entrée be_water_prices"

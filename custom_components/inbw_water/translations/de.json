@@ -51,7 +51,7 @@
       },
       "connection": {
         "title": "Zähler {meter}",
-        "description": "Beides ist optional. Der Zählersensor sendet einen Zählerstand, wenn inBW einen anfordert, und lässt die Schätzung des Abschlags Ihrem Verbrauch folgen. Der Preiseintrag prüft die Jahresrechnung gegen die Integration be_water_prices.",
+        "description": "Beides ist optional. Der Zählersensor liefert den Zählerstand, den die Schaltfläche sendet, wenn inBW einen anfordert, und lässt die Schätzung des Abschlags Ihrem Verbrauch folgen. Der Preiseintrag prüft die Jahresrechnung gegen die Integration be_water_prices.",
         "data": {
           "meter": "Wasserzählersensor",
           "price_entry": "be_water_prices-Eintrag"

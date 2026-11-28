@@ -62,8 +62,9 @@ connection the account lists gets a device, named after its meter.
 *Configure* on the entry then sets, per connection, two optional things:
 
 - **Water meter sensor.** A sensor showing the meter's index, as the meter
-  reads it, with the water device class. It sends a reading when inBW asks
-  for one, and makes the advance estimate follow your use.
+  reads it, with the water device class. It gives the index the button sends
+  when inBW asks for a reading, and makes the advance estimate follow your
+  use.
 - **be_water_prices entry.** An entry of the
   [Belgian water prices](https://github.com/renaudallard/homeassistant_be_water_prices)
   integration for inBW, to check the yearly bill against. When there is only
