@@ -51,6 +51,8 @@ from .portal import month_of
 CENT = 0.0051
 # Lines with VAT are printed to a tenth of a cent.
 MILLI = 0.0011
+# Advances in a year at most: monthly.
+MAX_ADVANCES = 12
 
 _NUMBER = re.compile(r"-?\d{1,3}(?:\.\d{3})*(?:,\d+)?")
 _INTEGER = re.compile(r"\d{1,3}(?:\.\d{3})*")
@@ -402,9 +404,12 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
     cost, cost_incl = _number(cost_row[1]), _number(cost_row[2])
     if abs(sum(excl for excl, _ in subtotals.values()) - cost) > CENT:
         raise BillFormatError("the blocks do not add up to the cost of the period")
-    # inBW rounds each line with VAT to the cent before adding them up.
+    # inBW prints the cost with VAT as the total with VAT less the advances,
+    # each advance rounded to the cent without VAT and the total's VAT once:
+    # it is off the lines with their VAT by a cent with VAT per rounding.
     exact = sum(line.total * (1 + line.vat) for line in lines)
-    if abs(exact - cost_incl) > CENT * len(lines):
+    slack = CENT * (1 + max(rates.values())) * (MAX_ADVANCES + 1)
+    if abs(exact - cost_incl) > slack:
         raise BillFormatError("the cost with VAT is not the lines with their VAT")
 
     advances_excl = advances = 0.0

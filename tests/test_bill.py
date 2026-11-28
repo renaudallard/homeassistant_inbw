@@ -24,6 +24,7 @@
 
 """Reading yearly bills."""
 
+from decimal import ROUND_HALF_UP, Decimal
 import zlib
 
 import pytest
@@ -276,3 +277,49 @@ def test_a_tariff_of_year_zero_is_no_tariff() -> None:
     cells = ["Contribution fonds social au tarif 0000", "150", "m³"]
     cells += ["0,03390", "5,09", "(1)", "0,000"]
     assert _line("other", cells, {"1": 0.06}).tariff is None
+
+
+def _money(value: Decimal) -> str:
+    return f"{value:.2f}".replace(".", ",")
+
+
+def test_a_bill_of_few_lines_and_many_advances_is_read() -> None:
+    """The cost with VAT carries a rounding per advance, not per line.
+
+    20 m³ over the year, all in the first tier, paid by five advances of
+    20,04: the advances round to 18,91 each without VAT, which moves the
+    cost with VAT by more than half a cent per line of a five line bill.
+    """
+    cent = Decimal("0.01")
+    cost, advance, count = Decimal("161.10"), Decimal("20.04"), 5
+    advances_excl = -count * (advance / Decimal("1.06")).quantize(cent, ROUND_HALF_UP)
+    total_excl = cost + advances_excl
+    vat = (total_excl * Decimal("0.06")).quantize(cent, ROUND_HALF_UP)
+    changes = {
+        "1.162": "1.008",
+        "174": "20",
+        "30": "20",
+        "39,00": "26,00",
+        "41,340": "27,560",
+        "465,40": "78,00",
+        "493,324": "82,680",
+        "478,15": "82,44",
+        "506,839": "87,386",
+        "5,88": "0,66",
+        "6,233": "0,700",
+        "949,43": _money(cost),
+        "1.006,39": _money(total_excl + vat + count * advance),
+        "-698,58": _money(advances_excl),
+        "-740,49": _money(-count * advance),
+        "250,85": _money(total_excl),
+        "15,05": _money(vat),
+        "265,90": _money(total_excl + vat),
+    }
+    drop = [
+        "CVD - tranche 2 au tarif du 01.02.2025",
+        "10",
+        "CVA - tranche 2 au tarif 2026",
+        "Contribution fonds social de l'eau au tarif 2026",
+    ]
+    bill = _parse(yearly_bill(drop=drop, **changes))
+    assert (len(bill.lines), bill.volume, bill.cost) == (5, 20, 161.1)
