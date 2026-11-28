@@ -38,6 +38,7 @@ from datetime import date, datetime, timedelta
 import logging
 import math
 from typing import Any, override
+from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfVolume
@@ -54,7 +55,7 @@ from homeassistant.util.unit_conversion import VolumeConverter
 from .advance import AdvanceEstimate, bill_rates, card_rates, estimate
 from .api import InbwAuthError, InbwClient, InbwConnectionError, InbwReadingError
 from .bill import BillFormatError, YearlyBill, parse_bill
-from .bill_check import BillCheck, BillCheckError, cards, check_bill
+from .bill_check import BillCheck, BillCheckError, Card, cards, check_bill
 from .bill_pdf import BillPdfError, pdf_rows
 from .const import (
     CONF_CONNECTIONS,
@@ -79,6 +80,8 @@ MAX_DOWNLOADS = 3
 CHECK_FOR = timedelta(hours=24)
 # What an error kept for an attribute is cut to.
 ERROR_CHARS = 300
+# be_water_prices prices days up to yesterday in Belgium.
+BELGIUM = ZoneInfo("Europe/Brussels")
 
 
 @dataclass(slots=True)
@@ -94,6 +97,7 @@ class ConnectionState:
     reading_error: str | None = None
     check: BillCheck | None = None
     check_error: str | None = None
+    card: Card | None = None
     advance: AdvanceEstimate | None = None
     advance_error: str | None = None
 
@@ -164,6 +168,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         self._bills: dict[str, dict[str, dict[str, Any]]] = {}
         self._refused: dict[str, dict[str, str]] = {}
         self._answers: dict[str, tuple[tuple[str, str], datetime, dict[str, Any]]] = {}
+        self._cards: dict[str, tuple[tuple[str, date], Card]] = {}
         self._last_fetch: datetime | None = None
         self._force = False
 
@@ -328,6 +333,31 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             raise BillCheckError("be_water_prices is too old to price a bill")
         return entry
 
+    async def _async_bill_cost(
+        self, entry_id: str, start: date, end: date, volume: float
+    ) -> dict[str, Any]:
+        """Ask the price entry what a volume costs over some days."""
+        try:
+            response = await self.hass.services.async_call(
+                PRICE_DOMAIN,
+                PRICE_SERVICE,
+                {
+                    "entry_id": entry_id,
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                    "volume": volume,
+                },
+                blocking=True,
+                return_response=True,
+            )
+        except HomeAssistantError as err:
+            raise BillCheckError(
+                f"the price entry did not price the bill: {err}"
+            ) from None
+        if not isinstance(response, dict):
+            raise BillCheckError("the price entry answered nothing")
+        return dict(response)
+
     async def _async_answer(
         self, key: str, bill: YearlyBill, entry_id: str
     ) -> dict[str, Any]:
@@ -343,28 +373,25 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         # The bill counts its days from one reading to the next, the day of
         # the last reading being the first of the next bill.
         end = date.fromisoformat(bill.end) - timedelta(days=1)
-        try:
-            response = await self.hass.services.async_call(
-                PRICE_DOMAIN,
-                PRICE_SERVICE,
-                {
-                    "entry_id": entry_id,
-                    "start": bill.start,
-                    "end": end.isoformat(),
-                    "volume": float(bill.volume),
-                },
-                blocking=True,
-                return_response=True,
-            )
-        except HomeAssistantError as err:
-            raise BillCheckError(
-                f"the price entry did not price the bill: {err}"
-            ) from None
-        if not isinstance(response, dict):
-            raise BillCheckError("the price entry answered nothing")
-        answer: dict[str, Any] = dict(response)
+        answer = await self._async_bill_cost(
+            entry_id, date.fromisoformat(bill.start), end, float(bill.volume)
+        )
         self._answers[key] = ((bill.number, entry_id), now, answer)
         return answer
+
+    async def _async_card(self, key: str, entry_id: str) -> Card:
+        """Return the card the price entry prices yesterday on, once a day.
+
+        The next yearly bill is priced on it: the newest card the entry
+        holds, or the one standing in until it holds a newer one.
+        """
+        day = dt_util.now(BELGIUM).date() - timedelta(days=1)
+        cached = self._cards.get(key)
+        if cached is not None and cached[0] == (entry_id, day):
+            return cached[1]
+        card = cards(await self._async_bill_cost(entry_id, day, day, 1.0))[-1]
+        self._cards[key] = ((entry_id, day), card)
+        return card
 
     async def _async_check(self, state: ConnectionState) -> None:
         bill = state.bill
@@ -381,6 +408,12 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             state.check = check_bill(bill, answer)
         except BillCheckError as err:
             state.check_error = _cut(str(err))
+            return
+        try:
+            state.card = await self._async_card(state.connection.id, entry_id)
+        except BillCheckError as err:
+            # The advance is then priced on the bill's own rates.
+            _LOGGER.debug("No card of the price entry for the advance: %s", err)
 
     async def async_submit_reading(self, connection: str) -> None:
         """Send what the connection's meter sensor shows, as a reading."""
@@ -422,14 +455,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         if bill is None or advances is None:
             state.advance_error = "no bill" if bill is None else "advances not read"
             return
-        rates = None
-        cached = self._answers.get(state.connection.id)
-        if state.check is not None and cached is not None:
-            try:
-                rates = card_rates(cards(cached[2])[-1])
-            except BillCheckError:
-                rates = None
-        rates = rates or bill_rates(bill)
+        rates = card_rates(state.card) if state.card is not None else bill_rates(bill)
         if rates is None:
             state.advance_error = "the bill has no rate to price the next one"
             return

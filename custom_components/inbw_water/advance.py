@@ -33,8 +33,8 @@ the way inBW bills:
   reading billed, when one is set and reads plausibly, plus the last
   period's daily volume over the days left. Without one, the last period's
   daily volume over the whole period.
-* **The price.** The rates of the newest card the price entry holds, when
-  one is set, else the newest rates the last bill printed: the first tier,
+* **The price.** The rates of the card the price entry prices yesterday on,
+  when one is set, else the newest rates the last bill printed: the first tier,
   pro rata of 30 m³ a year, at half the CVD and the social fund, the rest
   at the CVD, the CVA and the social fund, and 20 x CVD and 30 x CVA of
   yearly fees, all with VAT.

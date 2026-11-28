@@ -25,7 +25,7 @@
 """The integration in Home Assistant: flows, entities, the check and the button."""
 
 from collections.abc import Generator
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -37,12 +37,14 @@ from custom_components.inbw_water.api import (
     InbwConnectionError,
     InbwReadingError,
 )
+from custom_components.inbw_water.advance import Rates, period_cost
 from custom_components.inbw_water.const import (
     CONF_CONNECTIONS,
     CONF_METER,
     CONF_PRICE_ENTRY,
     DOMAIN,
 )
+from custom_components.inbw_water.coordinator import BELGIUM
 from custom_components.inbw_water.diagnostics import async_get_config_entry_diagnostics
 from custom_components.inbw_water.portal import (
     Advances,
@@ -61,6 +63,7 @@ from homeassistant.core import (
 )
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 from .bill_pdf import yearly_bill
 
@@ -181,6 +184,8 @@ def _price_entry(hass: HomeAssistant, answers: list[dict[str, Any]]) -> MockConf
 
     async def bill_cost(call: ServiceCall) -> ServiceResponse:
         answers.append(dict(call.data))
+        # A day of its own is asked for the card in force: a newer one.
+        cvd = 3.0 if call.data["start"] == call.data["end"] else 2.6
         return {
             "region": "wallonia",
             "months_on_stand_in_card": ["2025-11", "2025-12"],
@@ -191,7 +196,7 @@ def _price_entry(hass: HomeAssistant, answers: list[dict[str, Any]]) -> MockConf
                     "stand_in": False,
                     "valid_from": "2026-01-01",
                     "vat_rate": 0.06,
-                    "cvd_eur_per_m3": 2.6,
+                    "cvd_eur_per_m3": cvd,
                     "cva_eur_per_m3": 2.748,
                     "fse_eur_per_m3": 0.0339,
                     "fixed": 133.7,
@@ -309,13 +314,20 @@ async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) 
     calls: list[dict[str, Any]] = []
     price = _price_entry(hass, calls)
     await _setup(hass, {CONF_CONNECTIONS: {"4242": {CONF_PRICE_ENTRY: price.entry_id}}})
+    yesterday = (dt_util.now(BELGIUM).date() - timedelta(days=1)).isoformat()
     assert calls == [
         {
             "entry_id": price.entry_id,
             "start": "2025-11-20",
             "end": "2026-11-17",
             "volume": 174.0,
-        }
+        },
+        {
+            "entry_id": price.entry_id,
+            "start": yesterday,
+            "end": yesterday,
+            "volume": 1.0,
+        },
     ]
     difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
     assert difference is not None
@@ -328,6 +340,15 @@ async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) 
     needed = hass.states.get(f"sensor.{PREFIX}_advance_needed")
     assert needed is not None
     assert needed.attributes["rates_from"] == "price_entry"
+    # Priced on the card in force now, not the last one of the bill's days.
+    days = (
+        date.fromisoformat(needed.attributes["period_end"])
+        - date.fromisoformat(needed.attributes["period_start"])
+    ).days
+    rates = Rates(cvd=3.0, cva=2.748, fse=0.0339, vat=0.06, source="price_entry")
+    assert needed.attributes["expected_bill"] == pytest.approx(
+        period_cost(needed.attributes["volume"], days, rates), abs=1.0
+    )
 
 
 async def test_a_price_entry_for_another_utility_is_not_asked(

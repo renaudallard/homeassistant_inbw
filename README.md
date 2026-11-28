@@ -185,9 +185,9 @@ come out near 0:
   when one is set and reads plausibly, plus the last period's daily volume
   over the days left; without one, the last period's daily volume over the
   whole period.
-- **The price** is the newest card of the be_water_prices entry, when one is
-  set, else the newest rates the last bill printed, with a year of fees, as
-  the next yearly bill will bill ahead.
+- **The price** is the card the be_water_prices entry prices yesterday on,
+  when one is set, so the card in force now, else the newest rates the last
+  bill printed, with a year of fees, as the next yearly bill will bill ahead.
 
 The state is what that bill costs less the advances invoiced since the last
 one, shared over the advances left. Its attributes give the `expected_bill`,
