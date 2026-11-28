@@ -99,6 +99,9 @@
     "no_meter": {
       "message": "Für diesen Anschluss ist kein Wasserzählersensor festgelegt."
     },
+    "meter_implausible": {
+      "message": "Der Zähler zeigt {index} m³, weit mehr als der Verbrauch seit der letzten Rechnung zulässt. Prüfen Sie die Einheit des Wasserzählersensors."
+    },
     "meter_unreadable": {
       "message": "Der Wasserzählersensor zeigt keinen verwendbaren Zählerstand."
     },

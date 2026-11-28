@@ -50,7 +50,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
-from .advance import AdvanceEstimate, bill_rates, card_rates, estimate
+from .advance import AdvanceEstimate, bill_rates, card_rates, estimate, most_used
 from .api import InbwAuthError, InbwClient, InbwConnectionError, InbwReadingError
 from .bill import BillFormatError, YearlyBill, parse_bill
 from .bill_check import BillCheck, BillCheckError, Card, cards, check_bill
@@ -455,10 +455,23 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="meter_unreadable"
             )
+        today = dt_util.now(BELGIUM).date()
+        state = self.data.get(connection) if self.data else None
+        if state is not None and state.bill is not None:
+            bill = state.bill
+            elapsed = max(0, (today - date.fromisoformat(bill.end)).days)
+            if volume - bill.readings[-1].last > most_used(bill, elapsed):
+                # Litres shown without a unit, or a spike: the portal would
+                # take it as the index.
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="meter_implausible",
+                    translation_placeholders={"index": str(math.floor(volume))},
+                )
         try:
             # The portal takes whole m³, the black digits of the meter.
             await self.client.async_submit_reading(
-                connection, dt_util.now(BELGIUM).date(), math.floor(volume)
+                connection, today, math.floor(volume)
             )
         except InbwReadingError as err:
             self._reauth_if_refused()

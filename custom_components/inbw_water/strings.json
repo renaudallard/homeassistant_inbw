@@ -99,6 +99,9 @@
     "no_meter": {
       "message": "No water meter sensor is set for this connection."
     },
+    "meter_implausible": {
+      "message": "The meter shows {index} m³, far more than the use since the last bill allows. Check the unit of the water meter sensor."
+    },
     "meter_unreadable": {
       "message": "The water meter sensor shows no usable index."
     },

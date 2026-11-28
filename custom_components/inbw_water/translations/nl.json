@@ -99,6 +99,9 @@
     "no_meter": {
       "message": "Voor deze aansluiting is geen watermetersensor ingesteld."
     },
+    "meter_implausible": {
+      "message": "De meter toont {index} m³, veel meer dan het verbruik sinds de laatste factuur toelaat. Controleer de eenheid van de watermetersensor."
+    },
     "meter_unreadable": {
       "message": "De watermetersensor toont geen bruikbare meterstand."
     },

@@ -518,6 +518,14 @@ async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
     )
     assert FakeClient.instances[-1].readings[0][2] == 1203
 
+    # Litres shown without their unit are far past what the bill's pace allows.
+    hass.states.async_set("sensor.water", "1203987", {})
+    with pytest.raises(HomeAssistantError, match="far more than the use"):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": button}, blocking=True
+        )
+    assert len(FakeClient.instances[-1].readings) == 1
+
     hass.states.async_set("sensor.water", "1204500", {"unit_of_measurement": "L"})
     await hass.services.async_call(
         "button", "press", {"entity_id": button}, blocking=True

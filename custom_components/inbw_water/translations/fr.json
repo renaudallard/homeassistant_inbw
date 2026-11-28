@@ -99,6 +99,9 @@
     "no_meter": {
       "message": "Aucun capteur de compteur d'eau n'est défini pour ce raccordement."
     },
+    "meter_implausible": {
+      "message": "Le compteur indique {index} m³, bien plus que la consommation depuis la dernière facture ne le permet. Vérifiez l'unité du capteur du compteur d'eau."
+    },
     "meter_unreadable": {
       "message": "Le capteur du compteur d'eau ne donne pas d'index utilisable."
     },

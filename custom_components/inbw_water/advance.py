@@ -160,6 +160,15 @@ def fee_days(reading: date) -> int:
     return (start.replace(year=start.year + 1) - start).days
 
 
+def most_used(bill: YearlyBill, elapsed: int) -> float:
+    """Return the most m³ the meter can plausibly show above the last index.
+
+    A meter past it reads in another unit, or is not the meter billed.
+    """
+    daily = bill.volume / bill.days if bill.days > 0 else 0.0
+    return daily * elapsed * PLAUSIBLE_PACE + PLAUSIBLE_ROOM_M3
+
+
 def period_cost(volume: float, days: int, rates: Rates, fees: int = 365) -> float:
     """Return what a yearly bill for that volume over those days costs.
 
@@ -194,7 +203,7 @@ def estimate(
     so_far: float | None = None
     if meter_m3 is not None:
         above = meter_m3 - last_index
-        if 0 <= above <= daily * elapsed * PLAUSIBLE_PACE + PLAUSIBLE_ROOM_M3:
+        if 0 <= above <= most_used(bill, elapsed):
             so_far = above
     if so_far is None:
         volume = daily * days
