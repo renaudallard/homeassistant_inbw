@@ -83,6 +83,7 @@ class FakeClient:
     connections: list[Connection] = [CONNECTION]
     requested = False
     read_error: Exception | None = None
+    submit_refused = False
 
     def __init__(self, session: Any, email: str, password: str) -> None:
         self.email = email
@@ -143,6 +144,9 @@ class FakeClient:
     async def async_submit_reading(
         self, connection: str, day: date, index: int
     ) -> None:
+        if FakeClient.submit_refused:
+            self.refused = True
+            raise InbwAuthError("the portal refused the password")
         if not FakeClient.requested:
             raise InbwReadingError("not_requested")
         self.readings.append((connection, day, index))
@@ -156,6 +160,7 @@ def fake_client() -> Generator[type[FakeClient]]:
     FakeClient.connections = [CONNECTION]
     FakeClient.requested = False
     FakeClient.read_error = None
+    FakeClient.submit_refused = False
     with (
         patch("custom_components.inbw_water.InbwClient", FakeClient),
         patch("custom_components.inbw_water.config_flow.InbwClient", FakeClient),
@@ -518,6 +523,25 @@ async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
         "button", "press", {"entity_id": button}, blocking=True
     )
     assert FakeClient.instances[-1].readings[1][2] == 1204
+
+
+async def test_a_password_refused_on_a_press_asks_for_a_new_one(
+    hass: HomeAssistant,
+) -> None:
+    """Reauthentication starts at the press, not at the next read."""
+    hass.states.async_set("sensor.water", "1203", {"unit_of_measurement": "m³"})
+    await _setup(hass, {CONF_CONNECTIONS: {"4242": {CONF_METER: "sensor.water"}}})
+    FakeClient.submit_refused = True
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": f"button.{PREFIX}_submit_reading"},
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
 
 
 async def test_options_set_the_meter_and_price_entry(hass: HomeAssistant) -> None:

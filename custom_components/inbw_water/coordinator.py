@@ -459,12 +459,14 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
                 connection, dt_util.now(BELGIUM).date(), math.floor(volume)
             )
         except InbwReadingError as err:
+            self._reauth_if_refused()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key=f"reading_{err.reason}",
                 translation_placeholders={"detail": err.detail},
             ) from None
         except InbwAuthError:
+            self._reauth_if_refused()
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="sign_in_failed"
             ) from None
@@ -475,6 +477,11 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
                 translation_placeholders={"error": str(err)},
             ) from None
         await self.async_refresh_now()
+
+    def _reauth_if_refused(self) -> None:
+        """Ask for a new password now when a press found the old one refused."""
+        if self.client.refused:
+            self.config_entry.async_start_reauth(self.hass)
 
     def _estimate(self, state: ConnectionState) -> None:
         bill, advances = state.bill, state.advances
