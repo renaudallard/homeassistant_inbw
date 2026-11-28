@@ -287,6 +287,40 @@ def make_pdf(pages: list[list[list[tuple[float, str]]]]) -> bytes:
     return bytes(out)
 
 
+def raw_pdf(content: bytes, forms: dict[str, bytes] | None = None) -> bytes:
+    """Return a one page PDF drawing ``content``, with forms it may draw."""
+    objects: list[bytes] = [b"<< /Type /Catalog /Pages 2 0 R >>", b""]
+    names = []
+    for name, body in (forms or {}).items():
+        objects.append(
+            b"<< /Type /XObject /Subtype /Form /BBox [0 0 1000 1000] /Length %d >>"
+            b"\nstream\n%s\nendstream" % (len(body), body)
+        )
+        names.append(b"/%s %d 0 R" % (name.encode(), len(objects)))
+    objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content))
+    contents = len(objects)
+    objects.append(
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 841] "
+        b"/Resources << /XObject << %s >> >> /Contents %d 0 R >>"
+        % (b" ".join(names), contents)
+    )
+    objects[1] = b"<< /Type /Pages /Kids [%d 0 R] /Count 1 >>" % len(objects)
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    return bytes(out)
+
+
 def yearly_bill(**changes: Any) -> bytes:
     """Return the November 2026 yearly bill, some cells changed.
 

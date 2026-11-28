@@ -32,15 +32,18 @@ baseline make a row, left to right.
 
 Only the operators that place and show text are followed. A string shown
 right after another, with no move in between, continues it.
+
+The work is bounded whatever the file: each form is read once per page, and
+the operations and characters of the whole file are counted against a cap.
 """
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import io
 from typing import Any
 
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import PyPdfError
 from pypdf.generic import ContentStream, IndirectObject
 
 # A bill is four pages and under 300 kB. Anything far past either is not
@@ -49,8 +52,12 @@ MAX_PDF_BYTES = 4 * 1024 * 1024
 MAX_PAGES = 12
 # Form XObjects inside form XObjects: the bills nest one level.
 MAX_DEPTH = 3
-# Strings on one page: a bill page holds about 300.
+# Strings in one stream: a bill page holds about 300.
 MAX_PIECES = 5000
+# Operations and characters in the whole file: a bill has about 15000
+# operations and 20000 characters.
+MAX_OPERATIONS = 200_000
+MAX_CHARS = 200_000
 # Two strings belong to the same row when their baselines are this close,
 # in the units of the stream. The bills set text in hundredths of a point:
 # rows are 234 apart, and the cells of one row up to 8 off each other.
@@ -70,6 +77,21 @@ class Cell:
     text: str
 
 
+@dataclass(slots=True)
+class _Budget:
+    """What is left to spend on one file, and the forms read on a page."""
+
+    operations: int = MAX_OPERATIONS
+    chars: int = MAX_CHARS
+    drawn: set[int] = field(default_factory=set)
+
+    def spend(self, operations: int, chars: int = 0) -> None:
+        self.operations -= operations
+        self.chars -= chars
+        if self.operations < 0 or self.chars < 0:
+            raise BillPdfError("too much text for a bill")
+
+
 def _text(operand: Any) -> str:
     """Return the string of a Tj operand, or of the strings of a TJ array."""
     if isinstance(operand, list):
@@ -81,8 +103,14 @@ def _text(operand: Any) -> str:
     return str(operand)
 
 
+def _move(line: list[float], tx: float, ty: float) -> None:
+    """Start the next line of text at an offset from the current one."""
+    line[4] += tx * line[0] + ty * line[2]
+    line[5] += tx * line[1] + ty * line[3]
+
+
 def _cells(
-    stream: Any, reader: PdfReader, resources: Any, depth: int
+    stream: Any, reader: PdfReader, resources: Any, depth: int, budget: _Budget
 ) -> Iterator[list[Cell]]:
     """Yield the strings of a content stream, then of the forms it draws.
 
@@ -90,11 +118,15 @@ def _cells(
     list and are never mixed with another stream's.
     """
     content = ContentStream(stream, reader)
-    cells: list[Cell] = []
+    operations = content.operations
+    budget.spend(len(operations))
+    # Each cell as its position and the parts of its string.
+    pieces: list[tuple[float, float, list[str]]] = []
     forms: list[Any] = []
     line = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    leading = 0.0
     joined = False
-    for operands, operator in content.operations:
+    for operands, operator in operations:
         if operator == b"BT":
             line = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
             joined = False
@@ -103,22 +135,29 @@ def _cells(
             joined = False
         elif operator in (b"Td", b"TD") and len(operands) == 2:
             tx, ty = float(operands[0]), float(operands[1])
-            line[4] += tx * line[0] + ty * line[2]
-            line[5] += tx * line[1] + ty * line[3]
+            if operator == b"TD":
+                leading = -ty
+            _move(line, tx, ty)
             joined = False
-        elif operator in (b"Tj", b"TJ", b"'", b'"') and operands:
+        elif operator == b"TL" and len(operands) == 1:
+            leading = float(operands[0])
+        elif operator in (b"T*", b"'", b'"'):
+            # The two quote operators move to the next line, then show.
+            _move(line, 0.0, -leading)
+            joined = False
+        if operator in (b"Tj", b"TJ", b"'", b'"') and operands:
             text = _text(operands[-1])
-            if joined and cells:
-                last = cells[-1]
-                cells[-1] = Cell(last.x, last.y, last.text + text)
+            budget.spend(0, len(text))
+            if joined and pieces:
+                pieces[-1][2].append(text)
             else:
-                cells.append(Cell(line[4], line[5], text))
+                pieces.append((line[4], line[5], [text]))
                 joined = True
-            if len(cells) > MAX_PIECES:
-                raise BillPdfError("too many strings on a page")
+            if len(pieces) > MAX_PIECES:
+                raise BillPdfError("too many strings in a stream")
         elif operator == b"Do" and operands and depth < MAX_DEPTH:
             forms.append(operands[0])
-    yield cells
+    yield [Cell(x, y, "".join(parts)) for x, y, parts in pieces]
     xobjects = resources.get("/XObject") if resources is not None else None
     if xobjects is None:
         return
@@ -129,12 +168,18 @@ def _cells(
             form = form.get_object()
         if form is None or form.get("/Subtype") != "/Form":
             continue
+        # A form drawn again would only repeat its text, at no new place
+        # this reads, and could make the work grow with every draw.
+        if id(form) in budget.drawn:
+            continue
+        budget.drawn.add(id(form))
         inner = form.get("/Resources")
         yield from _cells(
             form,
             reader,
             inner.get_object() if inner is not None else resources,
             depth + 1,
+            budget,
         )
 
 
@@ -170,7 +215,8 @@ def pdf_rows(data: bytes) -> list[list[list[str]]]:
     try:
         return _pages(PdfReader(io.BytesIO(data)))
     except (
-        PdfReadError,
+        PyPdfError,
+        NotImplementedError,
         ValueError,
         TypeError,
         KeyError,
@@ -186,13 +232,15 @@ def _pages(reader: PdfReader) -> list[list[list[str]]]:
     if len(reader.pages) > MAX_PAGES:
         raise BillPdfError("too many pages for a bill")
     pages: list[list[list[str]]] = []
+    budget = _Budget()
     for page in reader.pages:
         resources = page.get("/Resources")
         resources = resources.get_object() if resources is not None else None
         contents = page.get_contents()
         rows: list[list[str]] = []
+        budget.drawn = set()
         if contents is not None:
-            for cells in _cells(contents, reader, resources, 0):
+            for cells in _cells(contents, reader, resources, 0, budget):
                 rows.extend(row for row in _rows(cells) if row)
         pages.append(rows)
     return pages

@@ -29,7 +29,7 @@ import pytest
 from custom_components.inbw_water.bill import BillFormatError, YearlyBill, parse_bill
 from custom_components.inbw_water.bill_pdf import BillPdfError, pdf_rows
 
-from .bill_pdf import advance_bill, yearly_bill
+from .bill_pdf import advance_bill, raw_pdf, yearly_bill
 
 
 def _parse(data: bytes) -> YearlyBill:
@@ -155,3 +155,32 @@ def test_a_damaged_pdf_is_refused() -> None:
         pdf_rows(
             b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n"
         )
+
+
+def test_lines_set_by_leading_are_rows_of_their_own() -> None:
+    """T* and the quote operators move down a line before showing."""
+    content = b"BT 0 0 Td 300 TL (one) Tj T* (two) Tj (three) ' 0 0 (four) \" ET"
+    assert pdf_rows(raw_pdf(content)) == [[["four"], ["three"], ["two"], ["one"]]]
+
+
+def test_a_form_drawn_again_is_read_once() -> None:
+    """Drawing one form many times does not multiply the work."""
+    form = b"BT 0 0 Td (cell) Tj ET"
+    content = b" ".join([b"/F1 Do"] * 500)
+    assert pdf_rows(raw_pdf(content, {"F1": form})) == [[["cell"]]]
+
+
+def test_text_past_the_cap_is_refused() -> None:
+    """Strings shown one after another cannot grow without end."""
+    content = b"BT " + b" ".join([b"(" + b"x" * 1000 + b") Tj"] * 300) + b" ET"
+    with pytest.raises(BillPdfError, match="too much text"):
+        pdf_rows(raw_pdf(content))
+
+
+def test_a_stream_pypdf_cannot_decode_is_refused() -> None:
+    """A filter pypdf does not know is a refusal, not a crash."""
+    data = raw_pdf(b"BT (x) Tj ET").replace(
+        b"<< /Length 12 >>", b"<< /Length 12 /Filter /Foo >>"
+    )
+    with pytest.raises(BillPdfError):
+        pdf_rows(data)
