@@ -60,6 +60,9 @@ LOGIN: Final = "/login"
 # After the portal answered a sign in with neither the client nor the form,
 # throttling or an outage, the password is not posted again for this long.
 SIGN_IN_HOLD: Final = 15 * 60
+# When each login's hold ends, by lowercased email. Kept here, not on a
+# client: setup builds a new client at every retry.
+_HOLDS: dict[str, float] = {}
 
 
 class InbwError(Exception):
@@ -136,7 +139,6 @@ class InbwClient:
         # until the entry is set up again, so a wrong one cannot lock the
         # account by trying every few hours.
         self.refused = False
-        self._held_until = 0.0
 
     async def _send(
         self, method: str, path: str, data: list[tuple[str, str]] | None, limit: int
@@ -185,7 +187,7 @@ class InbwClient:
         """
         if self.refused:
             raise InbwAuthError("the portal refused the password")
-        if time.monotonic() < self._held_until:
+        if time.monotonic() < _HOLDS.get(self._email.strip().lower(), 0.0):
             raise InbwConnectionError("sign in held after an unexpected answer")
         status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
         if status != 200:
@@ -211,7 +213,7 @@ class InbwClient:
         ):
             self.refused = True
             raise InbwAuthError("the portal refused the password")
-        self._held_until = time.monotonic() + SIGN_IN_HOLD
+        _HOLDS[self._email.strip().lower()] = time.monotonic() + SIGN_IN_HOLD
         raise InbwConnectionError(f"sign in answered HTTP {status}")
 
     async def async_login(self) -> None:

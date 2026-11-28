@@ -24,7 +24,7 @@
 
 """The portal client, against a local stand-in for the portal."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import date
 import gzip
 
@@ -134,6 +134,14 @@ class Portal:
         )
 
 
+@pytest.fixture(autouse=True)
+def no_sign_in_hold() -> Iterator[None]:
+    """Start every test without a login held from another."""
+    api._HOLDS.clear()
+    yield
+    api._HOLDS.clear()
+
+
 @pytest.fixture
 async def portal(
     monkeypatch: pytest.MonkeyPatch, socket_enabled: None
@@ -208,6 +216,11 @@ async def test_an_unexpected_sign_in_answer_holds_the_password(
             await read("4242")
     assert stand_in.logins == 1
     assert not client.refused
+    # Nor does a new client of the same login, as setup makes at each retry.
+    again = api.InbwClient(session, " A@B.c ", "secret")
+    with pytest.raises(api.InbwConnectionError, match="held"):
+        await again.async_login()
+    assert stand_in.logins == 1
 
 
 async def test_a_lapsed_session_signs_in_again(
