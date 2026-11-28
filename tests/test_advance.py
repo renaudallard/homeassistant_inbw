@@ -24,6 +24,7 @@
 
 """The advance needed until the next reading."""
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -55,10 +56,21 @@ def _bill() -> YearlyBill:
 
 
 def test_rates_are_the_newest_the_bill_printed() -> None:
-    """The 2026 CVA and fund, not 2025's."""
+    """The tier 2 CVD and CVA, and the 2026 fund rather than 2025's."""
     assert bill_rates(_bill()) == Rates(
         cvd=2.6, cva=2.748, fse=0.0339, vat=0.06, source="bill"
     )
+
+
+def test_rates_of_a_bill_without_a_second_tier() -> None:
+    """Without tier 2 lines, the CVD and CVA come from tier 1 and the fees."""
+    bill = _bill()
+    lines = tuple(line for line in bill.lines if not line.kind.endswith("_tier2"))
+    rates = bill_rates(replace(bill, lines=lines))
+    assert rates is not None
+    assert rates.cvd == pytest.approx(2.6, abs=1e-4)
+    assert rates.cva == pytest.approx(2.748, abs=1e-4)
+    assert rates.fse == 0.0339
 
 
 def test_next_reading_is_the_day_of_the_last_in_the_month_named() -> None:

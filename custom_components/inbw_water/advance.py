@@ -91,19 +91,34 @@ class AdvanceEstimate:
 
 
 def bill_rates(bill: YearlyBill) -> Rates | None:
-    """Return the newest rates a bill printed, None if it lacks one."""
+    """Return the newest rates a bill printed, None if it lacks one.
 
-    def newest(kind: str) -> float | None:
+    A bill of little water has no second tier: its CVD is then twice the
+    first tier's, and either rate can be read back from the yearly fees.
+    """
+
+    def newest(kind: str, times: float = 1.0) -> float | None:
         lines = [line for line in bill.lines if line.kind == kind]
         if not lines:
             return None
-        return max(lines, key=lambda line: line.tariff or "").unit_price
+        return max(lines, key=lambda line: line.tariff or "").unit_price * times
 
-    cvd, cva, fse = (
-        newest("distribution_tier2"),
-        newest("sanitation_tier2"),
-        newest("social_fund"),
+    cvd = next(
+        (
+            rate
+            for rate in (
+                newest("distribution_tier2"),
+                newest("distribution_tier1", 2.0),
+                newest("fee_distribution", 365 / 20),
+            )
+            if rate is not None
+        ),
+        None,
     )
+    cva = newest("sanitation_tier2")
+    if cva is None:
+        cva = newest("fee_sanitation", 365 / 30)
+    fse = newest("social_fund")
     if cvd is None or cva is None or fse is None or not bill.lines:
         return None
     return Rates(cvd=cvd, cva=cva, fse=fse, vat=bill.lines[0].vat, source="bill")
