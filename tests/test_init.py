@@ -222,11 +222,13 @@ async def test_user_flow_creates_a_masked_entry(hass: HomeAssistant) -> None:
     )
     with patch("custom_components.inbw_water.async_setup_entry", return_value=True):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"}
+            result["flow_id"], {CONF_EMAIL: f" {EMAIL} ", CONF_PASSWORD: "pw"}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "s•••@e•••.com"
     assert result["result"].unique_id == EMAIL
+    assert result["data"][CONF_EMAIL] == EMAIL
+    assert FakeClient.instances[-1].email == EMAIL
 
 
 @pytest.mark.parametrize(

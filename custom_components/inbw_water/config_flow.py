@@ -146,6 +146,9 @@ class InbwConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         reconfigure = self.source == SOURCE_RECONFIGURE
         if user_input is not None:
+            # Sent to the portal as stored: a space typed around it would be
+            # taken as a wrong login.
+            user_input = {**user_input, CONF_EMAIL: user_input[CONF_EMAIL].strip()}
             await self.async_set_unique_id(login_id(user_input[CONF_EMAIL]))
             if not reconfigure:
                 self._abort_if_unique_id_configured()
