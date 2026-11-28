@@ -237,6 +237,10 @@ pytest tests
 The tests build bills laid out as inBW's are, with made up references; no
 real bill is kept in the repository.
 
+The images in `custom_components/inbw_water/brand` are inBW's own logo and
+app icon, as mon-eau.inbw.be serves them, trimmed; HACS validates them and
+Home Assistant shows them for the integration.
+
 ## License
 
 BSD 2-Clause, see [LICENSE](./LICENSE).
