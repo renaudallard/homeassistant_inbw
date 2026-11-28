@@ -34,7 +34,8 @@ Only the operators that place and show text are followed. A string shown
 right after another, with no move in between, continues it.
 
 The work is bounded whatever the file: each form is read once per page, and
-the operations and characters of the whole file are counted against a cap.
+the bytes a stream unpacks to, the operations and the characters of the
+whole file are counted against a cap, the bytes before a stream is parsed.
 """
 
 from collections.abc import Iterator
@@ -54,8 +55,10 @@ MAX_PAGES = 12
 MAX_DEPTH = 3
 # Strings in one stream: a bill page holds about 300.
 MAX_PIECES = 5000
-# Operations and characters in the whole file: a bill has about 15000
-# operations and 20000 characters.
+# Unpacked stream bytes, operations and characters in the whole file: a
+# bill unpacks to about 170 kB, with about 15000 operations and 20000
+# characters.
+MAX_STREAM_BYTES = 2 * 1024 * 1024
 MAX_OPERATIONS = 200_000
 MAX_CHARS = 200_000
 # Two strings belong to the same row when their baselines are this close,
@@ -81,14 +84,16 @@ class Cell:
 class _Budget:
     """What is left to spend on one file, and the forms read on a page."""
 
+    stream_bytes: int = MAX_STREAM_BYTES
     operations: int = MAX_OPERATIONS
     chars: int = MAX_CHARS
     drawn: set[int] = field(default_factory=set)
 
-    def spend(self, operations: int, chars: int = 0) -> None:
+    def spend(self, operations: int = 0, chars: int = 0, stream: int = 0) -> None:
         self.operations -= operations
         self.chars -= chars
-        if self.operations < 0 or self.chars < 0:
+        self.stream_bytes -= stream
+        if self.operations < 0 or self.chars < 0 or self.stream_bytes < 0:
             raise BillPdfError("too much text for a bill")
 
 
@@ -117,6 +122,8 @@ def _cells(
     Each stream is placed in its own coordinates, so its cells come as one
     list and are never mixed with another stream's.
     """
+    # Tokenizing costs far more than the bytes: they are counted first.
+    budget.spend(stream=len(stream.get_data()))
     content = ContentStream(stream, reader)
     operations = content.operations
     budget.spend(len(operations))
@@ -147,7 +154,7 @@ def _cells(
             joined = False
         if operator in (b"Tj", b"TJ", b"'", b'"') and operands:
             text = _text(operands[-1])
-            budget.spend(0, len(text))
+            budget.spend(chars=len(text))
             if joined and pieces:
                 pieces[-1][2].append(text)
             else:

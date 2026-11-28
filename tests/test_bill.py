@@ -24,6 +24,8 @@
 
 """Reading yearly bills."""
 
+import zlib
+
 import pytest
 
 from custom_components.inbw_water.bill import (
@@ -194,6 +196,20 @@ def test_text_past_the_cap_is_refused() -> None:
     content = b"BT " + b" ".join([b"(" + b"x" * 1000 + b") Tj"] * 300) + b" ET"
     with pytest.raises(BillPdfError, match="too much text"):
         pdf_rows(raw_pdf(content))
+
+
+def test_a_stream_unpacking_past_the_cap_is_refused() -> None:
+    """A small file of a large stream is refused before the stream is parsed."""
+    # A comment: no operation, no text, only bytes to unpack and tokenize.
+    body = zlib.compress(b"%" + b"x" * 3_000_000)
+    data = raw_pdf(b"").replace(
+        b"<< /Length 0 >>\nstream\n\nendstream",
+        b"<< /Length %d /Filter /FlateDecode >>\nstream\n%s\nendstream"
+        % (len(body), body),
+    )
+    assert len(data) < 10_000
+    with pytest.raises(BillPdfError, match="too much text"):
+        pdf_rows(data)
 
 
 def test_a_stream_pypdf_cannot_decode_is_refused() -> None:
