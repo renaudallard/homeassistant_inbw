@@ -147,14 +147,26 @@ def next_reading(bill: YearlyBill) -> date:
     return last + timedelta(days=365)
 
 
-def period_cost(volume: float, days: int, rates: Rates) -> float:
-    """Return what a yearly bill for that volume over those days costs."""
+def fee_days(reading: date) -> int:
+    """Return the days of fees a yearly bill read on that day bills ahead.
+
+    They run from the first of the month of the reading for a year: 366
+    days when that year holds a 29 February.
+    """
+    start = reading.replace(day=1)
+    return (start.replace(year=start.year + 1) - start).days
+
+
+def period_cost(volume: float, days: int, rates: Rates, fees: int = 365) -> float:
+    """Return what a yearly bill for that volume over those days costs.
+
+    ``fees`` is the days of yearly fees it bills, at a 365th of a year each.
+    """
     tier1 = min(volume, 30 * days / 365)
     tier3 = max(0.0, volume - 5000 * days / 365)
     tier2 = volume - tier1 - tier3
     excl = (
-        20 * rates.cvd
-        + 30 * rates.cva
+        (20 * rates.cvd + 30 * rates.cva) * fees / 365
         + tier1 * (0.5 * rates.cvd + rates.fse)
         + tier2 * (rates.cvd + rates.cva + rates.fse)
         + tier3 * (0.9 * rates.cvd + rates.cva + rates.fse)
@@ -185,7 +197,7 @@ def estimate(
         volume = daily * days
     else:
         volume = so_far + daily * (days - elapsed)
-    cost = period_cost(volume, days, rates)
+    cost = period_cost(volume, days, rates, fee_days(end))
     due = cost - advances.invoiced
     needed = max(0.0, due) / advances.remaining if advances.remaining > 0 else None
     return AdvanceEstimate(

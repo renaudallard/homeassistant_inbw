@@ -156,7 +156,8 @@ by card. That action came with be_water_prices 2026.11.3.
 - **The total.** `sensor.*_bill_difference` is the bill less the volume as
   be_water_prices bills it plus the bill's own yearly fees on their cards.
   The fees come from the bill's lines because inBW bills them a year ahead,
-  for 365 days, whatever days the readings cover. `expected` is the figure
+  from the first of the month of the last reading, 366 days in a leap year,
+  whatever days the readings cover. `expected` is the figure
   held against, and `months_on_stand_in_card` the months priced on a card
   that was not theirs, as be_water_prices holds no card of them.
 
