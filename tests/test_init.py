@@ -25,6 +25,8 @@
 """The integration in Home Assistant: flows, entities, the check and the button."""
 
 from collections.abc import Generator
+import json
+from pathlib import Path
 from datetime import date, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -370,6 +372,31 @@ async def test_a_stored_bill_that_no_longer_loads_is_read_again(
     bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
     assert bill is not None
     assert float(bill.state) == 1006.39
+
+
+@pytest.mark.parametrize(("same", "downloads"), [(True, 0), (False, 1)])
+async def test_a_refusal_holds_for_the_version_that_made_it(
+    hass: HomeAssistant, hass_storage: dict[str, Any], same: bool, downloads: int
+) -> None:
+    """A bill refused is not fetched again, until another version may read it."""
+    manifest = Path(__file__).parents[1] / "custom_components/inbw_water/manifest.json"
+    version = json.loads(manifest.read_text())["version"] if same else "0.0.1"
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=EMAIL, data={CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"}
+    )
+    entry.add_to_hass(hass)
+    hass_storage[f"{DOMAIN}.{entry.entry_id}"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.{entry.entry_id}",
+        "data": {
+            "bills": {},
+            "refused": {"4242": {"226000001": "unknown row"}},
+            "version": version,
+        },
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert FakeClient.instances[-1].pdfs == downloads
 
 
 async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) -> None:

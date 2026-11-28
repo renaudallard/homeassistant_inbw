@@ -45,6 +45,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_integration
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
@@ -173,6 +174,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         )
         self._bills: dict[str, dict[str, dict[str, Any]]] = {}
         self._refused: dict[str, dict[str, str]] = {}
+        self._version = ""
         self._answers: dict[str, tuple[tuple[str, str], datetime, dict[str, Any]]] = {}
         self._cards: dict[str, tuple[tuple[str, date], Card]] = {}
         self._last_fetch: datetime | None = None
@@ -190,10 +192,12 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
 
         A stored bill that no longer rebuilds, kept by another version, is
         dropped, so it is read again from the portal rather than passed over.
+        So are the bills another version refused: this one may read them.
         """
+        self._version = str((await async_get_integration(self.hass, DOMAIN)).version)
         stored = await self._store.async_load() or {}
         bills = stored.get("bills", {})
-        refused = stored.get("refused", {})
+        refused = stored.get("refused", {}) if stored.get("version") == self._version else {}
         self._bills = {
             key: {
                 number: data
@@ -224,7 +228,9 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         return max(bills, key=lambda bill: (bill.end, bill.issued), default=None)
 
     async def _async_save(self) -> None:
-        await self._store.async_save({"bills": self._bills, "refused": self._refused})
+        await self._store.async_save(
+            {"bills": self._bills, "refused": self._refused, "version": self._version}
+        )
 
     async def async_refresh_now(self) -> None:
         """Read the portal now, past the hold on repeated refreshes."""

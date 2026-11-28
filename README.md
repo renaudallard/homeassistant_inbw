@@ -109,8 +109,8 @@ printed under it, the blocks to the cost of the period with and without VAT,
 each tier block to the volume billed, and the VAT table to the total; the
 readings have to give that volume and the days between them. A bill that does not, or that holds a row this does not know,
 is refused rather than shown with figures that may be wrong, and is not
-fetched again: the sensor shows the bill before it, and `last_error` names
-the one refused.
+fetched again until the integration is updated: the sensor shows the bill
+before it, and `last_error` names the one refused.
 
 The state is the cost of the period with VAT, as the bill prints it. It is
 not what was left to pay: that is `balance`, the bill's total after the
