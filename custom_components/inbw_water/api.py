@@ -77,6 +77,10 @@ class InbwSignInError(InbwConnectionError):
     """The portal did not complete a sign in, nor refused it: try later."""
 
 
+class InbwUnansweredError(InbwConnectionError):
+    """A form was sent, and its answer lost: it may have been taken."""
+
+
 class InbwAuthError(InbwError):
     """The portal did not sign the login in."""
 
@@ -247,9 +251,14 @@ class InbwClient:
             if not self._signed_in:
                 await self._sign_in()
             for attempt in range(2):
-                status, location, kind, body = await self._send(
-                    method, path, data, limit
-                )
+                try:
+                    status, location, kind, body = await self._send(
+                        method, path, data, limit
+                    )
+                except InbwConnectionError as err:
+                    if method == "GET":
+                        raise
+                    raise InbwUnansweredError(str(err)) from None
                 lapsed = (status in (302, 303) and _path(location or "") == LOGIN) or (
                     status == 200
                     and kind.startswith("text/html")
@@ -338,9 +347,10 @@ class InbwClient:
         path = f"/client/releve-d-index/{connection}"
         try:
             status, location, _, body = await self._fetch("POST", path, fields)
-        except InbwConnectionError as err:
+        except InbwUnansweredError as err:
             # The form may have gone with only its answer lost: said so, the
-            # reading is checked on the portal rather than sent again.
+            # reading is checked on the portal rather than sent again. A sign
+            # in failing before it is not caught here: nothing went.
             raise InbwReadingError("unexpected_answer", f"no answer, {err}") from None
         if status in (302, 303):
             target = _path(location or "")

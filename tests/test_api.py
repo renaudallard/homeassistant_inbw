@@ -357,6 +357,26 @@ async def test_a_reading_whose_answer_is_lost_says_so(
     assert len(stand_in.posted) == 1
 
 
+async def test_a_reading_whose_sign_in_fails_is_not_said_sent(
+    portal: tuple[Portal, ClientSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sign in failing right before the post says so, not "check the portal"."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    form = await client.async_reading_form("4242")
+
+    async def read_form(connection: str) -> object:
+        # The session lapses and a read holds the login between form and post.
+        client._signed_in = False
+        api._HOLDS["a@b.c"] = float("inf")
+        return form
+
+    monkeypatch.setattr(client, "async_reading_form", read_form)
+    with pytest.raises(api.InbwSignInError):
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert stand_in.posted == []
+
+
 @pytest.mark.parametrize("status", [200, 422])
 async def test_a_refused_reading_says_why(
     portal: tuple[Portal, ClientSession], status: int
