@@ -169,8 +169,9 @@ no entry is set, or the one set is not loaded, not for inBW, or too old to
 price a bill.
 
 be_water_prices bills the first tier pro rata of the days, as the rules on
-the bill say; inBW rounds it to whole m³, so the two differ by under a euro
-on a year.
+the bill say; inBW rounds it to whole m³. Up to half a m³ moves between the
+tiers, so the two can differ by about two euros on a year, under the 5 EUR
+the bill has to be off by to disagree.
 
 ## The advance needed
 
