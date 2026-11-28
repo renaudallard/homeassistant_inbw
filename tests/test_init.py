@@ -559,6 +559,13 @@ async def test_options_set_the_meter_and_price_entry(hass: HomeAssistant) -> Non
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "connection"
+    schema = result["data_schema"]
+    assert schema is not None
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in schema.schema
+    }
+    assert suggested[CONF_PRICE_ENTRY] == price.entry_id
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {CONF_METER: "sensor.water", CONF_PRICE_ENTRY: price.entry_id},
