@@ -2,6 +2,7 @@
   "domain": "inbw_water",
   "name": "inBW water",
   "after_dependencies": ["be_water_prices"],
+  "categories": ["water"],
   "codeowners": [
     "@renaudallard"
   ],
