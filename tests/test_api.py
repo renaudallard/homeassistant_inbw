@@ -51,6 +51,7 @@ class Portal:
         self.gzip = False
         self.reply_status = 302
         self.rename: tuple[str, str] | None = None
+        self.refuse_in_place = False
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -68,22 +69,19 @@ class Portal:
         return request.cookies.get("PHPSESSID") in self.sessions
 
     async def login_page(self, request: web.Request) -> web.Response:
-        refused = request.cookies.get("refused") == "1"
-        body = LOGIN_PAGE + ("<div>Identifiants invalides.</div>" if refused else "")
-        return web.Response(text=body, content_type="text/html")
+        return web.Response(text=LOGIN_PAGE, content_type="text/html")
 
     async def login(self, request: web.Request) -> web.Response:
         form = await request.post()
         self.logins += 1
         if form.get("_csrf_token") != "t1" or form.get("_password") != self.password:
-            response = web.HTTPFound("/login")
-            response.set_cookie("refused", "1")
-            raise response
+            if self.refuse_in_place:
+                return web.Response(text=LOGIN_PAGE, content_type="text/html")
+            raise web.HTTPFound("/login")
         session = f"s{self.logins}"
         self.sessions.add(session)
         response = web.HTTPFound("/client")
         response.set_cookie("PHPSESSID", session)
-        response.del_cookie("refused")
         raise response
 
     def page(self, markup: str) -> Callable[[web.Request], Awaitable[web.Response]]:
@@ -164,6 +162,22 @@ async def test_a_refused_password_is_not_sent_again(
     assert client.refused
     with pytest.raises(api.InbwAuthError):
         await client.async_connections()
+    assert stand_in.logins == 1
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+async def test_any_bounce_to_the_form_is_a_refusal(
+    portal: tuple[Portal, ClientSession], in_place: bool
+) -> None:
+    """The form coming back, by a redirect or in the reply, saying nothing of why."""
+    stand_in, session = portal
+    stand_in.refuse_in_place = in_place
+    client = api.InbwClient(session, "a@b.c", "wrong")
+    with pytest.raises(api.InbwAuthError):
+        await client.async_login()
+    assert client.refused
+    with pytest.raises(api.InbwAuthError):
+        await client.async_login()
     assert stand_in.logins == 1
 
 

@@ -74,7 +74,8 @@ The entry is titled with a masked form of your email address, such as
 lines. *Reconfigure* changes the login; a password the portal stops
 accepting raises a reauthentication prompt, and the refused password is not
 sent again until the entry is set up again, so failures cannot add up to a
-locked account.
+locked account. Any sign in the portal answers with its sign in form again
+counts as refused, whatever the form says.
 
 ## Entities
 

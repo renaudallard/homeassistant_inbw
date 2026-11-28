@@ -174,7 +174,6 @@ def test_login_pages() -> None:
     assert portal.is_login_page(login)
     assert portal.csrf_token(login) == "abc"
     assert not portal.is_login_page(INVOICES)
-    assert portal.login_refused('<div class="alert">Identifiants invalides.</div>')
 
 
 @pytest.mark.parametrize(

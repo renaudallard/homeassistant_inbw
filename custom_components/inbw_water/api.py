@@ -172,7 +172,12 @@ class InbwClient:
             ) from None
 
     async def _sign_in(self) -> None:
-        """Sign in with the stored credentials. The lock must be held."""
+        """Sign in with the stored credentials. The lock must be held.
+
+        The portal answering the password with its sign in form again, by a
+        redirect or in the reply itself, is taken as a refusal whatever it
+        says: a wording it changes must not have the password sent again.
+        """
         if self.refused:
             raise InbwAuthError("the portal refused the password")
         status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
@@ -182,7 +187,7 @@ class InbwClient:
             token = portal.csrf_token(body.decode("utf-8", "replace"))
         except portal.PortalFormatError as err:
             raise InbwConnectionError(str(err)) from None
-        status, location, _, _ = await self._send(
+        status, location, kind, body = await self._send(
             "POST",
             LOGIN,
             [
@@ -196,12 +201,13 @@ class InbwClient:
         if target is not None and target.startswith("/client"):
             self._signed_in = True
             return
-        if target == LOGIN:
-            status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
-            if status == 200 and portal.login_refused(body.decode("utf-8", "replace")):
-                self.refused = True
-                raise InbwAuthError("the portal refused the password")
-            raise InbwAuthError("the portal did not sign the login in")
+        if target == LOGIN or (
+            status == 200
+            and kind.startswith("text/html")
+            and portal.is_login_page(body.decode("utf-8", "replace"))
+        ):
+            self.refused = True
+            raise InbwAuthError("the portal refused the password")
         raise InbwConnectionError(f"sign in answered HTTP {status}")
 
     async def async_login(self) -> None:

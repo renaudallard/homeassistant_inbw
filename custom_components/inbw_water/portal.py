@@ -127,11 +127,6 @@ def csrf_token(markup: str) -> str:
     return field.attrs["value"]
 
 
-def login_refused(markup: str) -> bool:
-    """Tell whether the sign in form says the credentials were refused."""
-    return "Identifiants invalides" in markup
-
-
 def _day(text: str) -> date | None:
     match = _DAY.search(text)
     if match is None:
