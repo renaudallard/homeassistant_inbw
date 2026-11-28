@@ -73,6 +73,10 @@ class InbwConnectionError(InbwError):
     """The portal could not be reached, or did not answer as it should."""
 
 
+class InbwSignInError(InbwConnectionError):
+    """The portal did not complete a sign in, nor refused it: try later."""
+
+
 class InbwAuthError(InbwError):
     """The portal did not sign the login in."""
 
@@ -188,21 +192,26 @@ class InbwClient:
         if self.refused:
             raise InbwAuthError("the portal refused the password")
         if time.monotonic() < _HOLDS.get(self._email.strip().lower(), 0.0):
-            raise InbwConnectionError("sign in held after an unexpected answer")
+            raise InbwSignInError("sign in held after an unexpected answer")
         status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
         if status != 200:
             raise InbwConnectionError(f"sign in page answered HTTP {status}")
         token = await self._read(portal.csrf_token, body.decode("utf-8", "replace"))
-        status, location, kind, body = await self._send(
-            "POST",
-            LOGIN,
-            [
-                ("_username", self._email),
-                ("_password", self._password),
-                ("_csrf_token", token),
-            ],
-            PAGE_LIMIT,
-        )
+        try:
+            status, location, kind, body = await self._send(
+                "POST",
+                LOGIN,
+                [
+                    ("_username", self._email),
+                    ("_password", self._password),
+                    ("_csrf_token", token),
+                ],
+                PAGE_LIMIT,
+            )
+        except InbwConnectionError as err:
+            # The password may have been checked with only its answer lost.
+            self._hold()
+            raise InbwSignInError(f"sign in unanswered: {err}") from None
         target = _path(location or "") if status in (302, 303) else None
         if target is not None and target.startswith("/client"):
             self._signed_in = True
@@ -213,8 +222,12 @@ class InbwClient:
         ):
             self.refused = True
             raise InbwAuthError("the portal refused the password")
+        self._hold()
+        raise InbwSignInError(f"sign in answered HTTP {status}")
+
+    def _hold(self) -> None:
+        """Post the password no more for a while, from any client of the login."""
         _HOLDS[self._email.strip().lower()] = time.monotonic() + SIGN_IN_HOLD
-        raise InbwConnectionError(f"sign in answered HTTP {status}")
 
     async def async_login(self) -> None:
         """Sign in, raising :class:`InbwAuthError` when it is refused."""

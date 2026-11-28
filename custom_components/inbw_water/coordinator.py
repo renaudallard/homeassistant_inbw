@@ -51,7 +51,13 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
 from .advance import AdvanceEstimate, bill_rates, card_rates, estimate, most_used
-from .api import InbwAuthError, InbwClient, InbwConnectionError, InbwReadingError
+from .api import (
+    InbwAuthError,
+    InbwClient,
+    InbwConnectionError,
+    InbwReadingError,
+    InbwSignInError,
+)
 from .bill import BillFormatError, YearlyBill, parse_bill
 from .bill_check import BillCheck, BillCheckError, Card, cards, check_bill
 from .bill_pdf import BillPdfError, pdf_rows
@@ -480,7 +486,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
                 translation_key=f"reading_{err.reason}",
                 translation_placeholders={"detail": err.detail},
             ) from None
-        except InbwAuthError:
+        except InbwAuthError, InbwSignInError:
             self._reauth_if_refused()
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="sign_in_failed"

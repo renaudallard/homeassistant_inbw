@@ -52,7 +52,7 @@ class Portal:
         self.reply_status = 302
         self.rename: tuple[str, str] | None = None
         self.refuse_in_place: int | None = None
-        self.throttle = False
+        self.throttle: str | None = None
         self.after_post = "/client/releve-d-index/4242"
         self.post_encoding = ""
 
@@ -77,8 +77,10 @@ class Portal:
     async def login(self, request: web.Request) -> web.Response:
         form = await request.post()
         self.logins += 1
-        if self.throttle:
+        if self.throttle == "status":
             return web.Response(status=429, text="slow down")
+        if self.throttle == "lost":
+            return web.Response(body=b"x", headers={"Content-Encoding": "br"})
         if form.get("_csrf_token") != "t1" or form.get("_password") != self.password:
             if self.refuse_in_place is not None:
                 return web.Response(
@@ -200,25 +202,26 @@ async def test_any_bounce_to_the_form_is_a_refusal(
     assert stand_in.logins == 1
 
 
+@pytest.mark.parametrize("throttle", ["status", "lost"])
 async def test_an_unexpected_sign_in_answer_holds_the_password(
-    portal: tuple[Portal, ClientSession],
+    portal: tuple[Portal, ClientSession], throttle: str
 ) -> None:
-    """Throttled once, the pages of the same read do not post it again."""
+    """Throttled, or its answer lost, the pages of the read do not post it again."""
     stand_in, session = portal
-    stand_in.throttle = True
+    stand_in.throttle = throttle
     client = api.InbwClient(session, "a@b.c", "secret")
     for read in (
         client.async_invoices,
         client.async_advances,
         client.async_reading_form,
     ):
-        with pytest.raises(api.InbwConnectionError):
+        with pytest.raises(api.InbwSignInError):
             await read("4242")
     assert stand_in.logins == 1
     assert not client.refused
     # Nor does a new client of the same login, as setup makes at each retry.
     again = api.InbwClient(session, " A@B.c ", "secret")
-    with pytest.raises(api.InbwConnectionError, match="held"):
+    with pytest.raises(api.InbwSignInError, match="held"):
         await again.async_login()
     assert stand_in.logins == 1
 

@@ -39,6 +39,7 @@ from custom_components.inbw_water.api import (
     InbwAuthError,
     InbwConnectionError,
     InbwReadingError,
+    InbwSignInError,
 )
 from custom_components.inbw_water.const import (
     CONF_CONNECTIONS,
@@ -250,6 +251,7 @@ async def test_user_flow_creates_a_masked_entry(hass: HomeAssistant) -> None:
     [
         (InbwAuthError("no"), [CONNECTION], "invalid_auth"),
         (InbwConnectionError("down"), [CONNECTION], "cannot_connect"),
+        (InbwSignInError("held"), [CONNECTION], "sign_in_failed"),
         (None, [], "no_connections"),
     ],
 )

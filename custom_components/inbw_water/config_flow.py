@@ -50,7 +50,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .api import InbwAuthError, InbwClient, InbwConnectionError
+from .api import InbwAuthError, InbwClient, InbwConnectionError, InbwSignInError
 from .const import (
     CONF_CONNECTIONS,
     CONF_METER,
@@ -128,6 +128,10 @@ async def _async_try(
         _LOGGER.debug("Sign in failed: %s", err)
         # Only a refusal is the password; anything else is the portal's.
         return None, "invalid_auth" if client.refused else "sign_in_failed"
+    except InbwSignInError as err:
+        # The portal answered, neither with the account nor with a refusal.
+        _LOGGER.debug("Sign in not completed: %s", err)
+        return None, "sign_in_failed"
     except InbwConnectionError as err:
         _LOGGER.debug("Portal unreachable: %s", err)
         return None, "cannot_connect"
