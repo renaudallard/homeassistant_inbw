@@ -114,6 +114,9 @@ _MONTHS = {
     "decembre": 12,
 }
 _LONG_DAY = re.compile(r"(\d{1,2})\s+([a-zéû]+)\s+(\d{4})", re.ASCII)
+# A month's name is nine letters at most. Taken from the start of a word
+# only: a long run of letters is then not read again from each of its own.
+_MONTH = re.compile(r"(?<![a-zéû])([a-zéû]{3,9})\s+(\d{4})", re.ASCII)
 
 
 def is_login_page(markup: str) -> bool:
@@ -153,7 +156,7 @@ def long_day(text: str) -> date | None:
 
 def month_of(text: str) -> date | None:
     """Read a month written out, such as "février 2027", as its first day."""
-    match = re.search(r"([a-zéû]+)\s+(\d{4})", text.lower(), re.ASCII)
+    match = _MONTH.search(text.lower())
     if match is None or match.group(1) not in _MONTHS or match.group(2) == "0000":
         return None
     return date(int(match.group(2)), _MONTHS[match.group(1)], 1)

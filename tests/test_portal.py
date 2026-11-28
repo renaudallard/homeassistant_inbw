@@ -25,6 +25,7 @@
 """Reading the portal's pages, cut down to what is read, references made up."""
 
 from datetime import date
+import time
 
 import pytest
 
@@ -221,3 +222,13 @@ def test_months() -> None:
     assert portal.month_of("février 0000") is None
     assert portal.month_of("brumaire 2027") is None
     assert portal.month_of("février \u0660\u0660\u0660\u0660") is None
+
+
+def test_a_month_is_looked_for_in_linear_time() -> None:
+    """A long run of letters is read once, not from each of its letters."""
+    started = time.perf_counter()
+    assert portal.month_of("a" * 50_000) is None
+    assert portal.month_of("a" * 50_000 + " 2027") is None
+    assert portal.month_of("a" * 50_000 + " novembre 2027") == date(2027, 11, 1)
+    # A quadratic search takes over ten seconds on that many.
+    assert time.perf_counter() - started < 2
