@@ -139,6 +139,12 @@ def test_an_unknown_row_refuses_the_bill() -> None:
         _parse(yearly_bill(add=extra))
 
 
+def test_a_line_of_an_unknown_label_refuses_the_bill() -> None:
+    """A well formed line billing something this does not know is not kept."""
+    with pytest.raises(BillFormatError, match="unknown line"):
+        _parse(yearly_bill(**{"Redevance annuelle (20xCVD / 365j)": "Redevance spéciale"}))
+
+
 def test_a_reading_not_giving_its_volume_is_refused() -> None:
     """The index pair has to give the volume billed."""
     with pytest.raises(BillFormatError, match="reading pair"):
@@ -205,5 +211,5 @@ def test_a_line_on_a_half_cent_rounds_either_way(
     quantity: str, price: str, total: str
 ) -> None:
     """Whichever way the bill rounds a half cent, the line adds up."""
-    cells = ["Ligne", quantity, "m³", price, total, "(1)", "0,000"]
+    cells = ["Contribution fonds social", quantity, "m³", price, total, "(1)", "0,000"]
     assert _line("other", cells, {"1": 0.06}).total == float(total.replace(",", "."))

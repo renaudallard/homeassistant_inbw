@@ -178,8 +178,8 @@ def _short_day(text: str) -> date:
         raise BillFormatError(f"not a date: {text[:20]}") from None
 
 
-def _kind(section: str, label: str) -> str:
-    """Name a line by what it bills."""
+def _kind(label: str) -> str:
+    """Name a line by what it bills, refusing one this does not know."""
     if "20xCVD" in label.replace(" ", ""):
         return "fee_distribution"
     if "30xCVA" in label.replace(" ", ""):
@@ -190,7 +190,7 @@ def _kind(section: str, label: str) -> str:
         return f"{part}_tier{tier.group(2)}"
     if "fonds social" in label.lower():
         return "social_fund"
-    return f"{section}_other"
+    raise BillFormatError(f"unknown line in the bill: {label[:80]}")
 
 
 def _tariff(label: str) -> str | None:
@@ -223,7 +223,7 @@ def _line(section: str, cells: list[str], rates: dict[str, float]) -> BillLine:
         start, end = (_short_day(day).isoformat() for day in days)
     line = BillLine(
         section=section,
-        kind=_kind(section, label),
+        kind=_kind(label),
         label=label,
         tariff=_tariff(label),
         start=start,
