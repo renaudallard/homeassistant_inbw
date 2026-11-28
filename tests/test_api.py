@@ -53,6 +53,7 @@ class Portal:
         self.rename: tuple[str, str] | None = None
         self.refuse_in_place = False
         self.after_post = "/client/releve-d-index/4242"
+        self.post_encoding = ""
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -115,6 +116,8 @@ class Portal:
         self.posted.append(
             {key: str(value) for key, value in (await request.post()).items()}
         )
+        if self.post_encoding:
+            return web.Response(body=b"x", headers={"Content-Encoding": "br"})
         if self.reply_status == 302:
             raise web.HTTPFound(self.after_post)
         return web.Response(
@@ -297,6 +300,19 @@ async def test_a_reading_sent_then_lost_says_so(
         await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
     assert caught.value.reason == "unexpected_answer"
     assert caught.value.detail == "sent, then HTTP 404"
+    assert len(stand_in.posted) == 1
+
+
+async def test_a_reading_whose_answer_is_lost_says_so(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """A post whose own answer cannot be read is not reported as nothing sent."""
+    stand_in, session = portal
+    stand_in.post_encoding = "br"
+    client = api.InbwClient(session, "a@b.c", "secret")
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert caught.value.reason == "unexpected_answer"
     assert len(stand_in.posted) == 1
 
 

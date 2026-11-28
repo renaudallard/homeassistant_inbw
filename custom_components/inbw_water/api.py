@@ -314,7 +314,12 @@ class InbwClient:
         if not set(given) <= {name for name, _ in fields}:
             raise InbwReadingError("form_changed")
         path = f"/client/releve-d-index/{connection}"
-        status, location, _, body = await self._fetch("POST", path, fields)
+        try:
+            status, location, _, body = await self._fetch("POST", path, fields)
+        except InbwConnectionError as err:
+            # The form may have gone with only its answer lost: said so, the
+            # reading is checked on the portal rather than sent again.
+            raise InbwReadingError("unexpected_answer", f"no answer, {err}") from None
         if status in (302, 303):
             target = _path(location or "")
             if target is None:
