@@ -72,12 +72,14 @@ class FakeClient:
     login_error: Exception | None = None
     connections: list[Connection] = [CONNECTION]
     requested = False
+    read_error: Exception | None = None
 
     def __init__(self, session: Any, email: str, password: str) -> None:
         self.email = email
         self.password = password
         self.refused = False
         self.pdfs = 0
+        self.invoice_reads = 0
         self.readings: list[tuple[str, date, int]] = []
         FakeClient.instances.append(self)
 
@@ -91,6 +93,9 @@ class FakeClient:
         return list(FakeClient.connections)
 
     async def async_invoices(self, connection: str) -> list[Invoice]:
+        self.invoice_reads += 1
+        if FakeClient.read_error is not None:
+            raise FakeClient.read_error
         return [
             Invoice(
                 "226000001",
@@ -138,6 +143,7 @@ def fake_client() -> Generator[type[FakeClient]]:
     FakeClient.login_error = None
     FakeClient.connections = [CONNECTION]
     FakeClient.requested = False
+    FakeClient.read_error = None
     with (
         patch("custom_components.inbw_water.InbwClient", FakeClient),
         patch("custom_components.inbw_water.config_flow.InbwClient", FakeClient),
@@ -395,6 +401,30 @@ async def test_a_refused_password_asks_for_a_new_one(hass: HomeAssistant) -> Non
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.data[CONF_PASSWORD] == "new"
+
+
+async def test_a_session_the_portal_drops_is_not_a_refusal(
+    hass: HomeAssistant,
+) -> None:
+    """Only a refused password asks for a new one; other failures read again."""
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data
+    FakeClient.read_error = InbwAuthError("the portal keeps asking to sign in")
+    await coordinator.async_refresh_now()
+    await hass.async_block_till_done()
+    assert hass.config_entries.flow.async_progress() == []
+    bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
+    assert bill is not None
+    assert bill.state == "unavailable"
+    # The next read, even within the hold, goes to the portal again.
+    FakeClient.read_error = None
+    reads = FakeClient.instances[-1].invoice_reads
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert FakeClient.instances[-1].invoice_reads == reads + 1
+    bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
+    assert bill is not None
+    assert float(bill.state) == 1006.39
 
 
 async def test_diagnostics_leave_out_who_it_is(hass: HomeAssistant) -> None:

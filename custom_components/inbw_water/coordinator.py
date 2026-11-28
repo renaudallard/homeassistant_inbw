@@ -44,7 +44,10 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+)
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
@@ -212,8 +215,11 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
     async def _async_update_data(self) -> dict[str, ConnectionState]:
         """Read every connection, keeping what a failed read cannot replace."""
         now = dt_util.utcnow()
+        # Held only after a read that went through: a failed one is not
+        # shown as recovered by a refresh asked for soon after it.
         if (
             not self._force
+            and self.last_update_success
             and self._last_fetch is not None
             and now - self._last_fetch < MIN_FETCH_INTERVAL
         ):
@@ -225,7 +231,11 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             for key, connection in self.connections.items():
                 states[key] = await self._async_connection(connection)
         except InbwAuthError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            # Only a refused password is for the user to change; the portal
+            # failing to keep a session is tried again at the next read.
+            if self.client.refused:
+                raise ConfigEntryAuthFailed(str(err)) from err
+            raise UpdateFailed(str(err)) from err
         finally:
             await self._async_save()
         return states
