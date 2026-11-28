@@ -114,6 +114,15 @@ def _is_advance(invoice: Invoice) -> bool:
     return "interm" in invoice.kind.lower()
 
 
+def _loads(data: Any) -> bool:
+    """Tell whether a stored bill still rebuilds into one."""
+    try:
+        YearlyBill.from_dict(data)
+    except KeyError, TypeError, ValueError:
+        return False
+    return True
+
+
 def _read_bill(data: bytes) -> YearlyBill:
     """Read a bill from its PDF. Blocking."""
     return parse_bill(pdf_rows(data))
@@ -180,11 +189,22 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         ).async_remove()
 
     async def async_load(self) -> None:
-        """Restore the bills read before, for the connections there still are."""
+        """Restore the bills read before, for the connections there still are.
+
+        A stored bill that no longer rebuilds, kept by another version, is
+        dropped, so it is read again from the portal rather than passed over.
+        """
         stored = await self._store.async_load() or {}
         bills = stored.get("bills", {})
         refused = stored.get("refused", {})
-        self._bills = {key: dict(bills.get(key, {})) for key in self.connections}
+        self._bills = {
+            key: {
+                number: data
+                for number, data in bills.get(key, {}).items()
+                if _loads(data)
+            }
+            for key in self.connections
+        }
         self._refused = {key: dict(refused.get(key, {})) for key in self.connections}
         self.data = {
             key: ConnectionState(connection, bill=self._newest(key))
@@ -200,12 +220,10 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
 
     def _newest(self, connection: str) -> YearlyBill | None:
         """Return the newest bill read of a connection."""
-        bills = []
-        for data in self._bills.get(connection, {}).values():
-            try:
-                bills.append(YearlyBill.from_dict(data))
-            except KeyError, TypeError, ValueError:
-                continue
+        bills = [
+            YearlyBill.from_dict(data)
+            for data in self._bills.get(connection, {}).values()
+        ]
         return max(bills, key=lambda bill: (bill.end, bill.issued), default=None)
 
     async def _async_save(self) -> None:

@@ -309,6 +309,27 @@ async def test_a_bill_is_downloaded_once(hass: HomeAssistant) -> None:
     assert float(bill.state) == 1006.39
 
 
+async def test_a_stored_bill_that_no_longer_loads_is_read_again(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """A bill kept in another shape is downloaded again, not passed over."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=EMAIL, data={CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"}
+    )
+    entry.add_to_hass(hass)
+    hass_storage[f"{DOMAIN}.{entry.entry_id}"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.{entry.entry_id}",
+        "data": {"bills": {"4242": {"226000001": {"number": "226000001"}}}},
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert FakeClient.instances[-1].pdfs == 1
+    bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
+    assert bill is not None
+    assert float(bill.state) == 1006.39
+
+
 async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) -> None:
     """bill_cost is asked for the bill's days and volume, and the result shown."""
     calls: list[dict[str, Any]] = []
