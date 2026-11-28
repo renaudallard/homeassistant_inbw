@@ -322,7 +322,16 @@ class InbwClient:
             target = _path(location or "")
             if target is None:
                 raise InbwReadingError("unexpected_answer", f"redirect, HTTP {status}")
-            body = (await self._fetch("GET", target))[3]
+            # The form went: a failure from here on must not read as nothing
+            # sent, or the reading would be sent again.
+            try:
+                status, _, _, body = await self._fetch("GET", target)
+            except InbwError as err:
+                raise InbwReadingError(
+                    "unexpected_answer", f"sent, then {type(err).__name__}"
+                ) from None
+            if status != 200:
+                raise InbwReadingError("unexpected_answer", f"sent, then HTTP {status}")
         elif status not in (200, 422):
             raise InbwReadingError("unexpected_answer", f"HTTP {status}")
         errors = await asyncio.to_thread(

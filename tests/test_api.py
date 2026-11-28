@@ -52,6 +52,7 @@ class Portal:
         self.reply_status = 302
         self.rename: tuple[str, str] | None = None
         self.refuse_in_place = False
+        self.after_post = "/client/releve-d-index/4242"
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -115,7 +116,7 @@ class Portal:
             {key: str(value) for key, value in (await request.post()).items()}
         )
         if self.reply_status == 302:
-            raise web.HTTPFound("/client/releve-d-index/4242")
+            raise web.HTTPFound(self.after_post)
         return web.Response(
             status=self.reply_status,
             text='<div class="invalid-feedback">Index refusé</div>',
@@ -283,6 +284,20 @@ async def test_a_form_without_the_index_is_not_posted(
         await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
     assert caught.value.reason == "form_changed"
     assert stand_in.posted == []
+
+
+async def test_a_reading_sent_then_lost_says_so(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """The page after the post failing is not reported as nothing sent."""
+    stand_in, session = portal
+    stand_in.after_post = "/client/gone"
+    client = api.InbwClient(session, "a@b.c", "secret")
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert caught.value.reason == "unexpected_answer"
+    assert caught.value.detail == "sent, then HTTP 404"
+    assert len(stand_in.posted) == 1
 
 
 @pytest.mark.parametrize("status", [200, 422])
