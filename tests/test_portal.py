@@ -190,3 +190,10 @@ def test_form_errors() -> None:
     """Errors a posted form comes back with are read out."""
     page = '<div class="invalid-feedback">Index trop bas</div><div class="alert-danger"> </div>'
     assert portal.form_errors(page) == ["Index trop bas"]
+
+
+def test_months() -> None:
+    """A month written out is its first day; a year 0000 is no month."""
+    assert portal.month_of("Prochain relevé : novembre 2027") == date(2027, 11, 1)
+    assert portal.month_of("février 0000") is None
+    assert portal.month_of("brumaire 2027") is None

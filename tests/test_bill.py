@@ -213,3 +213,16 @@ def test_a_line_on_a_half_cent_rounds_either_way(
     """Whichever way the bill rounds a half cent, the line adds up."""
     cells = ["Contribution fonds social", quantity, "m³", price, total, "(1)", "0,000"]
     assert _line("other", cells, {"1": 0.06}).total == float(total.replace(",", "."))
+
+
+def test_a_bill_cut_after_its_headings_is_refused() -> None:
+    """A page ending on the row naming the references holds none."""
+    with pytest.raises(BillFormatError, match="no references"):
+        parse_bill([[["Détail de la facture"], ["Client n°"]]])
+
+
+def test_a_tariff_of_year_zero_is_no_tariff() -> None:
+    """A year 0000 is read as no tariff rather than raising."""
+    cells = ["Contribution fonds social au tarif 0000", "150", "m³"]
+    cells += ["0,03390", "5,09", "(1)", "0,000"]
+    assert _line("other", cells, {"1": 0.06}).tariff is None

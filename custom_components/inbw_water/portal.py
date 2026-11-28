@@ -157,7 +157,7 @@ def long_day(text: str) -> date | None:
 def month_of(text: str) -> date | None:
     """Read a month written out, such as "février 2027", as its first day."""
     match = re.search(r"([a-zéû]+)\s+(\d{4})", text.lower())
-    if match is None or match.group(1) not in _MONTHS:
+    if match is None or match.group(1) not in _MONTHS or match.group(2) == "0000":
         return None
     return date(int(match.group(2)), _MONTHS[match.group(1)], 1)
 

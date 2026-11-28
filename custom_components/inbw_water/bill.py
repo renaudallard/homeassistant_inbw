@@ -202,7 +202,9 @@ def _tariff(label: str) -> str | None:
         except ValueError:
             return None
     match = _TARIFF_YEAR.search(label)
-    return date(int(match.group(1)), 1, 1).isoformat() if match else None
+    if match is None or match.group(1) == "0000":
+        return None
+    return date(int(match.group(1)), 1, 1).isoformat()
 
 
 def _line(section: str, cells: list[str], rates: dict[str, float]) -> BillLine:
@@ -331,7 +333,7 @@ def _next_reading(pages: list[list[list[str]]]) -> str | None:
 def _header(rows: list[list[str]]) -> tuple[str, str, str, str]:
     """Return the kind of bill, the connection, the meter and the number."""
     index = _after(rows, "Client n°")
-    values = rows[index + 1]
+    values = rows[index + 1] if index + 1 < len(rows) else []
     if len(values) != 5:
         raise BillFormatError("no references in the bill")
     kind = next((row[0] for row in rows[:index] if row[0].startswith("Facture")), "")
