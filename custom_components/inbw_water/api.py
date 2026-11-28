@@ -37,6 +37,7 @@ again once and asks for the page again.
 import asyncio
 from datetime import date
 import logging
+import time
 from typing import Final
 import zlib
 
@@ -56,6 +57,9 @@ PDF_LIMIT: Final = 4 * 1024 * 1024
 # unbounded count over many tiny members is quadratic.
 MAX_MEMBERS: Final = 16
 LOGIN: Final = "/login"
+# After the portal answered a sign in with neither the client nor the form,
+# throttling or an outage, the password is not posted again for this long.
+SIGN_IN_HOLD: Final = 15 * 60
 
 
 class InbwError(Exception):
@@ -132,6 +136,7 @@ class InbwClient:
         # until the entry is set up again, so a wrong one cannot lock the
         # account by trying every few hours.
         self.refused = False
+        self._held_until = 0.0
 
     async def _send(
         self, method: str, path: str, data: list[tuple[str, str]] | None, limit: int
@@ -180,6 +185,8 @@ class InbwClient:
         """
         if self.refused:
             raise InbwAuthError("the portal refused the password")
+        if time.monotonic() < self._held_until:
+            raise InbwConnectionError("sign in held after an unexpected answer")
         status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
         if status != 200:
             raise InbwConnectionError(f"sign in page answered HTTP {status}")
@@ -204,6 +211,7 @@ class InbwClient:
         ):
             self.refused = True
             raise InbwAuthError("the portal refused the password")
+        self._held_until = time.monotonic() + SIGN_IN_HOLD
         raise InbwConnectionError(f"sign in answered HTTP {status}")
 
     async def async_login(self) -> None:

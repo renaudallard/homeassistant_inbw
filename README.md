@@ -76,7 +76,9 @@ connections; a password the portal stops
 accepting raises a reauthentication prompt, and the refused password is not
 sent again until the entry is set up again, so failures cannot add up to a
 locked account. Any sign in the portal answers with its sign in form again
-counts as refused, whatever the form says.
+counts as refused, whatever the form says; one it answers with anything else
+but your account, as when it throttles, is not tried again for a quarter of
+an hour.
 
 ## Entities
 

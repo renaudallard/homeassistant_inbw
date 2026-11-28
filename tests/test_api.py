@@ -52,6 +52,7 @@ class Portal:
         self.reply_status = 302
         self.rename: tuple[str, str] | None = None
         self.refuse_in_place: int | None = None
+        self.throttle = False
         self.after_post = "/client/releve-d-index/4242"
         self.post_encoding = ""
 
@@ -76,6 +77,8 @@ class Portal:
     async def login(self, request: web.Request) -> web.Response:
         form = await request.post()
         self.logins += 1
+        if self.throttle:
+            return web.Response(status=429, text="slow down")
         if form.get("_csrf_token") != "t1" or form.get("_password") != self.password:
             if self.refuse_in_place is not None:
                 return web.Response(
@@ -187,6 +190,24 @@ async def test_any_bounce_to_the_form_is_a_refusal(
     with pytest.raises(api.InbwAuthError):
         await client.async_login()
     assert stand_in.logins == 1
+
+
+async def test_an_unexpected_sign_in_answer_holds_the_password(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """Throttled once, the pages of the same read do not post it again."""
+    stand_in, session = portal
+    stand_in.throttle = True
+    client = api.InbwClient(session, "a@b.c", "secret")
+    for read in (
+        client.async_invoices,
+        client.async_advances,
+        client.async_reading_form,
+    ):
+        with pytest.raises(api.InbwConnectionError):
+            await read("4242")
+    assert stand_in.logins == 1
+    assert not client.refused
 
 
 async def test_a_lapsed_session_signs_in_again(
