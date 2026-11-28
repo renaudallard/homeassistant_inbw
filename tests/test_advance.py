@@ -33,8 +33,8 @@ from custom_components.inbw_water.advance import (
     Rates,
     bill_rates,
     estimate,
-    next_reading,
     fee_days,
+    next_reading,
     period_cost,
 )
 from custom_components.inbw_water.bill import YearlyBill, parse_bill
@@ -106,7 +106,9 @@ def test_without_a_meter_the_last_pace_runs_the_whole_period() -> None:
     assert found.volume_so_far is None
     assert found.volume == pytest.approx(174 / 363 * 365, abs=0.1)
     # The next bill bills its fees from 1 November 2027, across 29 February.
-    assert found.expected_bill == round(period_cost(174 / 363 * 365, 365, rates, 366), 2)
+    assert found.expected_bill == round(
+        period_cost(174 / 363 * 365, 365, rates, 366), 2
+    )
     assert found.needed == pytest.approx(found.expected_bill / 3, abs=0.01)
     assert found.even_share == pytest.approx(found.expected_bill / 4, abs=0.01)
     assert found.expected_regularisation == pytest.approx(
