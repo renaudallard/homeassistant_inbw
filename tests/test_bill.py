@@ -212,13 +212,20 @@ def test_a_stream_unpacking_past_the_cap_is_refused() -> None:
         pdf_rows(data)
 
 
-def test_a_stream_pypdf_cannot_decode_is_refused() -> None:
-    """A filter pypdf does not know is a refusal, not a crash."""
+@pytest.mark.parametrize("stream_filter", [b"/Foo", b"/JBIG2Decode"])
+def test_a_stream_pypdf_cannot_decode_is_refused(stream_filter: bytes) -> None:
+    """A filter pypdf does not know, or cannot use, is a refusal, not a crash."""
     data = raw_pdf(b"BT (x) Tj ET").replace(
-        b"<< /Length 12 >>", b"<< /Length 12 /Filter /Foo >>"
+        b"<< /Length 12 >>", b"<< /Length 12 /Filter %s >>" % stream_filter
     )
     with pytest.raises(BillPdfError):
         pdf_rows(data)
+
+
+def test_a_reference_in_a_stream_is_refused() -> None:
+    """A token out of place, which pypdf asserts on, is a refusal too."""
+    with pytest.raises(BillPdfError):
+        pdf_rows(raw_pdf(b"BT 1 0 R Tj ET"))
 
 
 @pytest.mark.parametrize(

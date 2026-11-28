@@ -44,7 +44,6 @@ import io
 from typing import Any
 
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 from pypdf.generic import ContentStream, IndirectObject
 
 # A bill is four pages and under 300 kB. Anything far past either is not
@@ -221,16 +220,12 @@ def pdf_rows(data: bytes) -> list[list[list[str]]]:
         raise BillPdfError("not a PDF")
     try:
         return _pages(PdfReader(io.BytesIO(data)))
-    except (
-        PyPdfError,
-        NotImplementedError,
-        ValueError,
-        TypeError,
-        KeyError,
-        AttributeError,
-        RecursionError,
-    ) as err:
-        # pypdf raises more than its own error on a damaged file.
+    except BillPdfError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        # pypdf raises about any type on a damaged file, its own errors,
+        # assertions and missing dependencies among them: a bill it cannot
+        # read is refused, never left to fail the whole read.
         raise BillPdfError(f"unreadable PDF ({type(err).__name__})") from None
 
 
