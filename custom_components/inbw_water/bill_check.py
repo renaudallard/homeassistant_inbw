@@ -41,8 +41,8 @@ checks come out of it:
 * **The total.** The volume of the bill as be_water_prices bills it, plus
   the yearly fees of the bill's own fee lines on their cards. The fees are
   taken from the lines because inBW bills them a year ahead, from the first
-  of the month of the last reading, 366 days in a leap year, whatever days
-  the readings cover.
+  of the month of the last reading for a year, 366 days when that year holds
+  a 29 February, whatever days the readings cover.
 
 A line off is weighed by its gap in unit price times its quantity, with
 VAT. The bill disagrees when the lines off, or the difference in total,
