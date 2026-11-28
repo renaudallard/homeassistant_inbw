@@ -183,10 +183,7 @@ class InbwClient:
         status, _, _, body = await self._send("GET", LOGIN, None, PAGE_LIMIT)
         if status != 200:
             raise InbwConnectionError(f"sign in page answered HTTP {status}")
-        try:
-            token = portal.csrf_token(body.decode("utf-8", "replace"))
-        except portal.PortalFormatError as err:
-            raise InbwConnectionError(str(err)) from None
+        token = await self._read(portal.csrf_token, body.decode("utf-8", "replace"))
         status, location, kind, body = await self._send(
             "POST",
             LOGIN,
