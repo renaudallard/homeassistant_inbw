@@ -25,9 +25,9 @@
 """The integration in Home Assistant: flows, entities, the check and the button."""
 
 from collections.abc import Generator
+from datetime import date, timedelta
 import json
 from pathlib import Path
-from datetime import date, timedelta
 from typing import Any
 from unittest.mock import patch
 

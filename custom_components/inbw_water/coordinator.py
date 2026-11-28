@@ -45,8 +45,8 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfVolume
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.storage import Store
-from homeassistant.loader import async_get_integration
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
@@ -197,7 +197,9 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         self._version = str((await async_get_integration(self.hass, DOMAIN)).version)
         stored = await self._store.async_load() or {}
         bills = stored.get("bills", {})
-        refused = stored.get("refused", {}) if stored.get("version") == self._version else {}
+        refused = (
+            stored.get("refused", {}) if stored.get("version") == self._version else {}
+        )
         self._bills = {
             key: {
                 number: data
