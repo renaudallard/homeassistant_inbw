@@ -367,7 +367,7 @@ def _check_volume(lines: list[BillLine], volume: int) -> None:
         billed = sum(line.quantity for line in lines if line.kind.startswith(prefix))
         if billed != volume:
             raise BillFormatError(
-                f"{prefix.rstrip('_tier')} bills {billed:g} m³ of {volume}"
+                f"{prefix.removesuffix('_tier')} bills {billed:g} m³ of {volume}"
             )
 
 
