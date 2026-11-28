@@ -89,12 +89,13 @@ class ReadingForm:
 
 
 _DAY = re.compile(r"(\d{2})/(\d{2})/(\d{4})", re.ASCII)
-_AMOUNT = re.compile(r"-?\d{1,9}(?:\.\d{1,4})?", re.ASCII)
+# Whole numbers only: one longer than these bounds is refused, not cut.
+_AMOUNT = re.compile(r"(?<![\d.])-?\d{1,9}(?:\.\d{1,4})?(?![\d.])", re.ASCII)
 _SEQRAC = re.compile(r"/client/mes_factures/(\d{1,12})", re.ASCII)
 PDF_PATH = re.compile(r"/client/mes_factures/(\d{1,15})/pdf", re.ASCII)
 _WAITING = re.compile(r"IS_WAITING_INDEX\s*=\s*(true|false)\b")
 _COUNT = re.compile(r"\d{1,2}", re.ASCII)
-_INDEX = re.compile(r"(\d{1,9})\s*m³", re.ASCII)
+_INDEX = re.compile(r"(?<!\d)(\d{1,9})\s*m³", re.ASCII)
 _MONTHS = {
     "janvier": 1,
     "février": 2,

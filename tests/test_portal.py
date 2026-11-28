@@ -142,6 +142,19 @@ def test_advances() -> None:
     )
 
 
+@pytest.mark.parametrize("text", ["1234567890,00 €", "1.234.567.890,12", "12.34567"])
+def test_amounts_past_their_bounds_are_refused(text: str) -> None:
+    """A number longer than any amount is refused rather than cut down."""
+    with pytest.raises(portal.PortalFormatError):
+        portal.amount(text)
+
+
+def test_an_index_past_its_bound_is_not_cut_down() -> None:
+    """An index longer than a meter shows is no index, not its last digits."""
+    page = reading_page(True).replace("1162 m³", "1234567890 m³")
+    assert portal.reading_form(page).last_index is None
+
+
 @pytest.mark.parametrize("count", ["1" + "0" * 400, "\u0663", "-1"])
 def test_advances_left_of_no_plausible_count_are_refused(count: str) -> None:
     """A count no page prints is a page of another shape, not a huge number."""
