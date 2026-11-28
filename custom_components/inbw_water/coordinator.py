@@ -419,11 +419,16 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
             return
         try:
             self._price_entry(entry_id)
+        except BillCheckError as err:
+            state.check_error = _cut(str(err))
+            return
+        try:
             answer = await self._async_answer(state.connection.id, bill, entry_id)
             state.check = check_bill(bill, answer)
         except BillCheckError as err:
             state.check_error = _cut(str(err))
-            return
+        # Whether the bill could be checked or not, the next one is priced
+        # on the card in force now.
         try:
             state.card = await self._async_card(state.connection.id, entry_id)
         except BillCheckError as err:

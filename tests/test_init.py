@@ -177,14 +177,21 @@ async def _setup(
     return entry
 
 
-def _price_entry(hass: HomeAssistant, answers: list[dict[str, Any]]) -> MockConfigEntry:
-    """Add a loaded be_water_prices entry whose bill_cost records its calls."""
+def _price_entry(
+    hass: HomeAssistant, answers: list[dict[str, Any]], fail_window: bool = False
+) -> MockConfigEntry:
+    """Add a loaded be_water_prices entry whose bill_cost records its calls.
+
+    With ``fail_window`` it refuses to price any span of more than a day.
+    """
     entry = MockConfigEntry(domain="be_water_prices", data={"utility": "inbw"})
     entry.add_to_hass(hass)
     entry.mock_state(hass, ConfigEntryState.LOADED)
 
     async def bill_cost(call: ServiceCall) -> ServiceResponse:
         answers.append(dict(call.data))
+        if fail_window and call.data["start"] != call.data["end"]:
+            raise HomeAssistantError("archive unreachable")
         # A day of its own is asked for the card in force: a newer one.
         cvd = 3.0 if call.data["start"] == call.data["end"] else 2.6
         return {
@@ -405,6 +412,20 @@ async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) 
     assert needed.attributes["expected_bill"] == pytest.approx(
         period_cost(needed.attributes["volume"], days, rates), abs=1.0
     )
+
+
+async def test_the_card_prices_the_advance_when_the_bill_cannot_be_checked(
+    hass: HomeAssistant,
+) -> None:
+    """A bill the price entry fails to price still has its advance on the card."""
+    price = _price_entry(hass, [], fail_window=True)
+    await _setup(hass, {CONF_CONNECTIONS: {"4242": {CONF_PRICE_ENTRY: price.entry_id}}})
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    assert "archive unreachable" in difference.attributes["last_error"]
+    needed = hass.states.get(f"sensor.{PREFIX}_advance_needed")
+    assert needed is not None
+    assert needed.attributes["rates_from"] == "price_entry"
 
 
 async def test_a_price_entry_for_another_utility_is_not_asked(
