@@ -172,10 +172,12 @@ and `threshold`. Both show nothing, with the reason in `last_error`, while
 no entry is set, or the one set is not loaded, not for inBW, or too old to
 price a bill.
 
-be_water_prices bills the first tier pro rata of the days, as the rules on
-the bill say; inBW rounds it to whole m³. Up to half a m³ moves between the
-tiers, so the two can differ by about two euros on a year, under the 5 EUR
-the bill has to be off by to disagree.
+be_water_prices bills the first tier pro rata of each card's days, as the rules
+on the bill say. inBW rounds it to whole m³ and, when a tariff changes during
+the period, fills it with the volume of the older tariff first. On a bill
+that spans a tariff change the two can then differ by several euros, close
+to the 5 EUR or 1 % the bill has to be off by to disagree; the lines are
+still each held to their own tariff.
 
 ## The advance needed
 
