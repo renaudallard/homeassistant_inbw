@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aanmelden bij mon-eau.inbw.be",
+        "description": "Het e-mailadres en wachtwoord van je inBW-klantenaccount.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "Aanmelding wijzigen",
+        "description": "Het e-mailadres en wachtwoord van je inBW-klantenaccount. De nieuwe aanmelding moet dezelfde aansluitingen bereiken.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw aanmelden",
+        "description": "Het portaal aanvaardt het wachtwoord niet meer. Geef het huidige in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Het portaal weigerde het e-mailadres of wachtwoord.",
+      "sign_in_failed": "Het portaal rondde de aanmelding niet af. Probeer later opnieuw.",
+      "cannot_connect": "Het portaal is niet bereikbaar.",
+      "no_connections": "Het account heeft geen wateraansluiting."
+    },
+    "abort": {
+      "already_configured": "Deze aanmelding is al ingesteld.",
+      "login_in_use": "Een andere entry gebruikt die aanmelding al.",
+      "reauth_successful": "Het wachtwoord is bijgewerkt.",
+      "reconfigure_successful": "De aanmelding is bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aansluiting",
+        "description": "Kies de aansluiting om in te stellen.",
+        "data": {
+          "connection": "Aansluiting"
+        }
+      },
+      "connection": {
+        "title": "Meter {meter}",
+        "description": "Beide zijn optioneel. De metersensor stuurt een meterstand wanneer inBW erom vraagt, en laat de schatting van het voorschot je verbruik volgen. De prijsentry toetst de jaarfactuur aan de be_water_prices-integratie.",
+        "data": {
+          "meter": "Watermetersensor",
+          "price_entry": "be_water_prices-entry"
+        },
+        "data_description": {
+          "meter": "Een sensor met de meterstand, zoals de meter die toont.",
+          "price_entry": "Een entry van be_water_prices voor inBW."
+        }
+      }
+    },
+    "abort": {
+      "entry_not_loaded": "De entry moet geladen zijn om ingesteld te worden."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bill_disagrees": {
+        "name": "Factuur wijkt af"
+      },
+      "reading_requested": {
+        "name": "Meterstand gevraagd"
+      }
+    },
+    "button": {
+      "submit_reading": {
+        "name": "Meterstand versturen"
+      }
+    },
+    "sensor": {
+      "advance_needed": {
+        "name": "Nodig voorschot"
+      },
+      "bill_difference": {
+        "name": "Factuurverschil"
+      },
+      "current_advance": {
+        "name": "Huidig voorschot"
+      },
+      "last_yearly_bill": {
+        "name": "Laatste jaarfactuur"
+      }
+    }
+  },
+  "exceptions": {
+    "no_meter": {
+      "message": "Voor deze aansluiting is geen watermetersensor ingesteld."
+    },
+    "meter_unreadable": {
+      "message": "De watermetersensor toont geen bruikbare meterstand."
+    },
+    "reading_not_requested": {
+      "message": "inBW vraagt nu geen meterstand. Buiten een vraag zou het portaal ze opvatten als een vraag om de voorschotten te wijzigen."
+    },
+    "reading_below_last_index": {
+      "message": "De meter toont minder dan de laatst gefactureerde stand, {detail} m³."
+    },
+    "reading_not_after_last_reading": {
+      "message": "Een meterstand moet na de vorige gedateerd zijn, van {detail}."
+    },
+    "reading_form_changed": {
+      "message": "Het meterstandformulier van het portaal is gewijzigd. Er is niets verstuurd."
+    },
+    "reading_unexpected_answer": {
+      "message": "Het portaal antwoordde onverwacht op de meterstand ({detail}). Controleer het op mon-eau.inbw.be."
+    },
+    "reading_refused": {
+      "message": "Het portaal weigerde de meterstand: {detail}"
+    },
+    "sign_in_failed": {
+      "message": "Het portaal meldde niet aan."
+    },
+    "cannot_connect": {
+      "message": "Het portaal is niet bereikbaar: {error}"
+    }
+  }
+}

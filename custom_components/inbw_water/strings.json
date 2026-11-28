@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to mon-eau.inbw.be",
+        "description": "The email address and password of your inBW customer account.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the login",
+        "description": "The email address and password of your inBW customer account. The new login has to reach the same connections.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The portal no longer accepts the password. Enter the current one.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The portal refused the email address or password.",
+      "sign_in_failed": "The portal did not complete the sign in. Try again later.",
+      "cannot_connect": "The portal could not be reached.",
+      "no_connections": "The account lists no water connection."
+    },
+    "abort": {
+      "already_configured": "This login is already set up.",
+      "login_in_use": "Another entry already uses that login.",
+      "reauth_successful": "The password was updated.",
+      "reconfigure_successful": "The login was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Connection",
+        "description": "Pick the connection to set up.",
+        "data": {
+          "connection": "Connection"
+        }
+      },
+      "connection": {
+        "title": "Meter {meter}",
+        "description": "Both are optional. The meter sensor sends a reading when inBW asks for one, and makes the advance estimate follow your use. The price entry checks the yearly bill against the be_water_prices integration.",
+        "data": {
+          "meter": "Water meter sensor",
+          "price_entry": "be_water_prices entry"
+        },
+        "data_description": {
+          "meter": "A sensor showing the meter's index, as the meter reads it.",
+          "price_entry": "An entry of be_water_prices for inBW."
+        }
+      }
+    },
+    "abort": {
+      "entry_not_loaded": "The entry has to be loaded to be set up."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bill_disagrees": {
+        "name": "Bill disagrees"
+      },
+      "reading_requested": {
+        "name": "Reading requested"
+      }
+    },
+    "button": {
+      "submit_reading": {
+        "name": "Submit reading"
+      }
+    },
+    "sensor": {
+      "advance_needed": {
+        "name": "Advance needed"
+      },
+      "bill_difference": {
+        "name": "Bill difference"
+      },
+      "current_advance": {
+        "name": "Current advance"
+      },
+      "last_yearly_bill": {
+        "name": "Last yearly bill"
+      }
+    }
+  },
+  "exceptions": {
+    "no_meter": {
+      "message": "No water meter sensor is set for this connection."
+    },
+    "meter_unreadable": {
+      "message": "The water meter sensor shows no usable index."
+    },
+    "reading_not_requested": {
+      "message": "inBW is not asking for a reading now. Outside a request the portal would take it as a request to change the advances."
+    },
+    "reading_below_last_index": {
+      "message": "The meter shows less than the last index billed, {detail} m³."
+    },
+    "reading_not_after_last_reading": {
+      "message": "A reading has to be dated after the last one, of {detail}."
+    },
+    "reading_form_changed": {
+      "message": "The portal's reading form has changed. Nothing was sent."
+    },
+    "reading_unexpected_answer": {
+      "message": "The portal answered the reading unexpectedly ({detail}). Check it on mon-eau.inbw.be."
+    },
+    "reading_refused": {
+      "message": "The portal refused the reading: {detail}"
+    },
+    "sign_in_failed": {
+      "message": "The portal did not sign in."
+    },
+    "cannot_connect": {
+      "message": "The portal could not be reached: {error}"
+    }
+  }
+}

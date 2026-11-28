@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connexion à mon-eau.inbw.be",
+        "description": "L'adresse email et le mot de passe de votre compte client inBW.",
+        "data": {
+          "email": "Email",
+          "password": "Mot de passe"
+        }
+      },
+      "reconfigure": {
+        "title": "Changer la connexion",
+        "description": "L'adresse email et le mot de passe de votre compte client inBW. Le nouveau compte doit donner accès aux mêmes raccordements.",
+        "data": {
+          "email": "Email",
+          "password": "Mot de passe"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Se reconnecter",
+        "description": "Le portail n'accepte plus le mot de passe. Saisissez le mot de passe actuel.",
+        "data": {
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Le portail a refusé l'adresse email ou le mot de passe.",
+      "sign_in_failed": "Le portail n'a pas terminé la connexion. Réessayez plus tard.",
+      "cannot_connect": "Le portail est injoignable.",
+      "no_connections": "Le compte ne compte aucun raccordement d'eau."
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà configuré.",
+      "login_in_use": "Une autre entrée utilise déjà ce compte.",
+      "reauth_successful": "Le mot de passe a été mis à jour.",
+      "reconfigure_successful": "La connexion a été mise à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Raccordement",
+        "description": "Choisissez le raccordement à configurer.",
+        "data": {
+          "connection": "Raccordement"
+        }
+      },
+      "connection": {
+        "title": "Compteur {meter}",
+        "description": "Les deux sont facultatifs. Le capteur du compteur envoie un relevé quand inBW en demande un, et fait suivre votre consommation à l'estimation de l'acompte. L'entrée de prix vérifie la facture annuelle avec l'intégration be_water_prices.",
+        "data": {
+          "meter": "Capteur du compteur d'eau",
+          "price_entry": "Entrée be_water_prices"
+        },
+        "data_description": {
+          "meter": "Un capteur qui donne l'index du compteur, tel que le compteur l'affiche.",
+          "price_entry": "Une entrée de be_water_prices pour inBW."
+        }
+      }
+    },
+    "abort": {
+      "entry_not_loaded": "L'entrée doit être chargée pour être configurée."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bill_disagrees": {
+        "name": "Facture en désaccord"
+      },
+      "reading_requested": {
+        "name": "Relevé demandé"
+      }
+    },
+    "button": {
+      "submit_reading": {
+        "name": "Envoyer le relevé"
+      }
+    },
+    "sensor": {
+      "advance_needed": {
+        "name": "Acompte nécessaire"
+      },
+      "bill_difference": {
+        "name": "Écart de facture"
+      },
+      "current_advance": {
+        "name": "Acompte actuel"
+      },
+      "last_yearly_bill": {
+        "name": "Dernière facture annuelle"
+      }
+    }
+  },
+  "exceptions": {
+    "no_meter": {
+      "message": "Aucun capteur de compteur d'eau n'est défini pour ce raccordement."
+    },
+    "meter_unreadable": {
+      "message": "Le capteur du compteur d'eau ne donne pas d'index utilisable."
+    },
+    "reading_not_requested": {
+      "message": "inBW ne demande pas de relevé pour l'instant. En dehors d'une demande, le portail le prendrait pour une demande de modification des acomptes."
+    },
+    "reading_below_last_index": {
+      "message": "Le compteur affiche moins que le dernier index facturé, {detail} m³."
+    },
+    "reading_not_after_last_reading": {
+      "message": "Un relevé doit être daté après le dernier, du {detail}."
+    },
+    "reading_form_changed": {
+      "message": "Le formulaire de relevé du portail a changé. Rien n'a été envoyé."
+    },
+    "reading_unexpected_answer": {
+      "message": "Le portail a répondu au relevé de façon inattendue ({detail}). Vérifiez sur mon-eau.inbw.be."
+    },
+    "reading_refused": {
+      "message": "Le portail a refusé le relevé : {detail}"
+    },
+    "sign_in_failed": {
+      "message": "Le portail n'a pas ouvert la session."
+    },
+    "cannot_connect": {
+      "message": "Le portail est injoignable : {error}"
+    }
+  }
+}

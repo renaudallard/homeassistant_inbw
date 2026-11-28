@@ -1,0 +1,20 @@
+{
+  "domain": "inbw_water",
+  "name": "inBW water",
+  "after_dependencies": ["be_water_prices"],
+  "codeowners": [
+    "@renaudallard"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/renaudallard/homeassistant_inbw",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/renaudallard/homeassistant_inbw/issues",
+  "loggers": [
+    "custom_components.inbw_water"
+  ],
+  "requirements": [
+    "pypdf>=6.16.2"
+  ],
+  "version": "2026.11.0"
+}

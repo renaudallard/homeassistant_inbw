@@ -1,0 +1,270 @@
+# Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+#    this list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+# POSSIBILITY OF SUCH DAMAGE.
+
+"""The portal client, against a local stand-in for the portal."""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import date
+import gzip
+
+from aiohttp import ClientSession, CookieJar, web
+from aiohttp.test_utils import TestServer
+import pytest
+
+from custom_components.inbw_water import api
+
+from .test_portal import CONNECTIONS, INVOICES, reading_page
+
+LOGIN_PAGE = '<form method="post"><input name="_password"><input name="_csrf_token" value="t1"></form>'
+
+
+class Portal:
+    """A portal with one account, whose session can be made to lapse."""
+
+    def __init__(self) -> None:
+        self.password = "secret"
+        self.sessions: set[str] = set()
+        self.logins = 0
+        self.posted: list[dict[str, str]] = []
+        self.waiting = True
+        self.gzip = False
+        self.reply_status = 302
+
+    def app(self) -> web.Application:
+        app = web.Application()
+        app.router.add_get("/login", self.login_page)
+        app.router.add_post("/login", self.login)
+        app.router.add_get("/client/mes_raccordements", self.page(CONNECTIONS))
+        app.router.add_get("/client/mes_factures/4242", self.page(INVOICES))
+        app.router.add_get("/client/mes_factures/226000001/pdf", self.pdf)
+        app.router.add_get("/client/releve-d-index/4242", self.reading)
+        app.router.add_post("/client/releve-d-index/4242", self.post_reading)
+        app.router.add_get("/elsewhere", self.page("<p>moved</p>"))
+        return app
+
+    def _signed_in(self, request: web.Request) -> bool:
+        return request.cookies.get("PHPSESSID") in self.sessions
+
+    async def login_page(self, request: web.Request) -> web.Response:
+        refused = request.cookies.get("refused") == "1"
+        body = LOGIN_PAGE + ("<div>Identifiants invalides.</div>" if refused else "")
+        return web.Response(text=body, content_type="text/html")
+
+    async def login(self, request: web.Request) -> web.Response:
+        form = await request.post()
+        self.logins += 1
+        if form.get("_csrf_token") != "t1" or form.get("_password") != self.password:
+            response = web.HTTPFound("/login")
+            response.set_cookie("refused", "1")
+            raise response
+        session = f"s{self.logins}"
+        self.sessions.add(session)
+        response = web.HTTPFound("/client")
+        response.set_cookie("PHPSESSID", session)
+        response.del_cookie("refused")
+        raise response
+
+    def page(self, markup: str) -> Callable[[web.Request], Awaitable[web.Response]]:
+        async def handler(request: web.Request) -> web.Response:
+            if not self._signed_in(request):
+                raise web.HTTPFound("/login")
+            if self.gzip:
+                return web.Response(
+                    body=gzip.compress(markup.encode()),
+                    headers={"Content-Encoding": "gzip", "Content-Type": "text/html"},
+                )
+            return web.Response(text=markup, content_type="text/html")
+
+        return handler
+
+    async def pdf(self, request: web.Request) -> web.Response:
+        if not self._signed_in(request):
+            raise web.HTTPFound("/login")
+        return web.Response(body=b"%PDF-1.4 bill", content_type="application/pdf")
+
+    async def reading(self, request: web.Request) -> web.Response:
+        return await self.page(reading_page(self.waiting))(request)
+
+    async def post_reading(self, request: web.Request) -> web.Response:
+        if not self._signed_in(request):
+            raise web.HTTPFound("/login")
+        self.posted.append(
+            {key: str(value) for key, value in (await request.post()).items()}
+        )
+        if self.reply_status == 302:
+            raise web.HTTPFound("/client/releve-d-index/4242")
+        return web.Response(
+            status=self.reply_status,
+            text='<div class="invalid-feedback">Index refusé</div>',
+            content_type="text/html",
+        )
+
+
+@pytest.fixture
+async def portal(
+    monkeypatch: pytest.MonkeyPatch, socket_enabled: None
+) -> AsyncIterator[tuple[Portal, ClientSession]]:
+    """Serve the stand-in on the loopback address and point the client at it."""
+    stand_in = Portal()
+    server = TestServer(stand_in.app(), host="127.0.0.1")
+    await server.start_server()
+    monkeypatch.setattr(api, "BASE_URL", str(server.make_url("")).rstrip("/"))
+    # The default jar keeps no cookie of an address, only of a host name.
+    async with ClientSession(cookie_jar=CookieJar(unsafe=True)) as session:
+        yield stand_in, session
+    await server.close()
+
+
+async def test_sign_in_and_read(portal: tuple[Portal, ClientSession]) -> None:
+    """A signed in client reads the pages, compressed or not."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    await client.async_login()
+    assert [c.id for c in await client.async_connections()] == ["4242"]
+    stand_in.gzip = True
+    assert len(await client.async_invoices("4242")) == 2
+    assert (
+        await client.async_pdf("/client/mes_factures/226000001/pdf") == b"%PDF-1.4 bill"
+    )
+
+
+async def test_a_refused_password_is_not_sent_again(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """Once refused, the password stays unsent until the client is made anew."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "wrong")
+    with pytest.raises(api.InbwAuthError):
+        await client.async_login()
+    assert client.refused
+    with pytest.raises(api.InbwAuthError):
+        await client.async_connections()
+    assert stand_in.logins == 1
+
+
+async def test_a_lapsed_session_signs_in_again(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """The portal sending to its sign in form is a session gone, signed in again once."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    await client.async_login()
+    stand_in.sessions.clear()
+    assert len(await client.async_invoices("4242")) == 2
+    assert stand_in.logins == 2
+
+
+async def test_a_page_too_large_is_refused(
+    portal: tuple[Portal, ClientSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compressed or not, a reply past the limit is not read whole."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    await client.async_login()
+    monkeypatch.setattr(api, "PAGE_LIMIT", 100)
+    with pytest.raises(api.InbwConnectionError, match="too large"):
+        await client.async_invoices("4242")
+    stand_in.gzip = True
+    with pytest.raises(api.InbwConnectionError, match="too large"):
+        await client.async_invoices("4242")
+
+
+def test_inflate_bounds() -> None:
+    """Members are capped, and so is what they unpack to."""
+    with pytest.raises(api.InbwConnectionError, match="too large"):
+        api._inflate(gzip.compress(b"a" * 1000), 999)
+    with pytest.raises(api.InbwConnectionError, match="malformed"):
+        api._inflate(gzip.compress(b"") * (api.MAX_MEMBERS + 1), 1000)
+    with pytest.raises(api.InbwConnectionError, match="truncated"):
+        api._inflate(gzip.compress(b"abc")[:-4], 1000)
+    assert api._inflate(gzip.compress(b"ab") + gzip.compress(b"c"), 10) == b"abc"
+
+
+def test_redirects_off_the_portal_are_not_followed() -> None:
+    """Only a path on the portal itself is a place to go."""
+    assert api._path("/login") == "/login"
+    assert api._path("https://mon-eau.inbw.be/client") == "/client"
+    assert api._path("https://elsewhere.example/login") is None
+    assert api._path("http://mon-eau.inbw.be/login") is None
+    assert api._path("https://user@mon-eau.inbw.be/login") is None
+
+
+async def test_reading_sent_only_when_asked(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """Outside a request nothing is posted; inside one, the form goes as it came."""
+    stand_in, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    stand_in.waiting = False
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert caught.value.reason == "not_requested"
+    assert stand_in.posted == []
+
+    stand_in.waiting = True
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1100)
+    assert caught.value.reason == "below_last_index"
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 11, 18), 1200)
+    assert caught.value.reason == "not_after_last_reading"
+    assert stand_in.posted == []
+
+    await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert stand_in.posted == [
+        {
+            "index_reading[date]": "01/12/2026",
+            "index_reading[new_index]": "1200",
+            "index_reading[new_index_part2]": "",
+            "index_reading[subject]": "s1",
+            "index_reading[comment]": "",
+            "index_reading[seqrac]": "4242",
+            "index_reading[submit]": "",
+            "index_reading[_token]": "tok",
+        }
+    ]
+
+
+@pytest.mark.parametrize("status", [200, 422])
+async def test_a_refused_reading_says_why(
+    portal: tuple[Portal, ClientSession], status: int
+) -> None:
+    """The form coming back with an error is a refusal, with the portal's words."""
+    stand_in, session = portal
+    stand_in.reply_status = status
+    client = api.InbwClient(session, "a@b.c", "secret")
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert caught.value.reason == "refused"
+    assert "Index refusé" in caught.value.detail
+
+
+async def test_only_bill_addresses_are_fetched_as_bills(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """A PDF path read off a page has to be a bill's."""
+    _, session = portal
+    client = api.InbwClient(session, "a@b.c", "secret")
+    with pytest.raises(api.InbwConnectionError, match="not a bill"):
+        await client.async_pdf("/elsewhere")

@@ -1,0 +1,8 @@
+{
+  "name": "inBW water",
+  "country": "BE",
+  "homeassistant": "2026.8.0",
+  "zip_release": true,
+  "filename": "inbw_water.zip",
+  "hide_default_branch": true
+}

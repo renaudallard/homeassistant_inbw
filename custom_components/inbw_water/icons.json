@@ -1,0 +1,37 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "bill_disagrees": {
+        "default": "mdi:file-document-check-outline",
+        "state": {
+          "on": "mdi:file-document-alert-outline"
+        }
+      },
+      "reading_requested": {
+        "default": "mdi:counter",
+        "state": {
+          "on": "mdi:clipboard-text-clock-outline"
+        }
+      }
+    },
+    "button": {
+      "submit_reading": {
+        "default": "mdi:send"
+      }
+    },
+    "sensor": {
+      "advance_needed": {
+        "default": "mdi:calculator-variant-outline"
+      },
+      "bill_difference": {
+        "default": "mdi:scale-balance"
+      },
+      "current_advance": {
+        "default": "mdi:calendar-month-outline"
+      },
+      "last_yearly_bill": {
+        "default": "mdi:water-outline"
+      }
+    }
+  }
+}

@@ -1,0 +1,407 @@
+# Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+#    this list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+# POSSIBILITY OF SUCH DAMAGE.
+
+"""The integration in Home Assistant: flows, entities, the check and the button."""
+
+from collections.abc import Generator
+from datetime import date
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.inbw_water.api import InbwAuthError, InbwConnectionError
+from custom_components.inbw_water.const import (
+    CONF_CONNECTIONS,
+    CONF_METER,
+    CONF_PRICE_ENTRY,
+    DOMAIN,
+)
+from custom_components.inbw_water.diagnostics import async_get_config_entry_diagnostics
+from custom_components.inbw_water.portal import (
+    Advances,
+    Connection,
+    Invoice,
+    ReadingForm,
+)
+from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
+
+from .bill_pdf import yearly_bill
+
+EMAIL = "someone@example.com"
+CONNECTION = Connection(id="4242", number="ZZ00010002", meter="999000111")
+PREFIX = "inbw_999000111"
+
+
+class FakeClient:
+    """Stands in for the portal client, counting what it is asked."""
+
+    instances: list[FakeClient] = []
+    login_error: Exception | None = None
+    connections: list[Connection] = [CONNECTION]
+    requested = False
+
+    def __init__(self, session: Any, email: str, password: str) -> None:
+        self.email = email
+        self.password = password
+        self.refused = False
+        self.pdfs = 0
+        self.readings: list[tuple[str, date, int]] = []
+        FakeClient.instances.append(self)
+
+    async def async_login(self) -> None:
+        if FakeClient.login_error is not None:
+            if isinstance(FakeClient.login_error, InbwAuthError):
+                self.refused = True
+            raise FakeClient.login_error
+
+    async def async_connections(self) -> list[Connection]:
+        return list(FakeClient.connections)
+
+    async def async_invoices(self, connection: str) -> list[Invoice]:
+        return [
+            Invoice(
+                "226000001",
+                date(2026, 11, 23),
+                "Facture annuelle",
+                265.9,
+                0.0,
+                None,
+                "Payée",
+                "/client/mes_factures/226000001/pdf",
+            ),
+            Invoice(
+                "226000002",
+                date(2026, 5, 27),
+                "Facture intermédiaire",
+                246.83,
+                0.0,
+                None,
+                "Payée",
+                "/client/mes_factures/226000002/pdf",
+            ),
+        ]
+
+    async def async_pdf(self, path: str) -> bytes:
+        self.pdfs += 1
+        assert path.endswith("226000001/pdf")
+        return yearly_bill()
+
+    async def async_advances(self, connection: str) -> Advances:
+        return Advances("Trimestriel", 251.6, date(2027, 2, 23), 0.0, 3)
+
+    async def async_reading_form(self, connection: str) -> ReadingForm:
+        return ReadingForm(FakeClient.requested, 1162, date(2026, 11, 18), ())
+
+    async def async_submit_reading(
+        self, connection: str, day: date, index: int
+    ) -> None:
+        self.readings.append((connection, day, index))
+
+
+@pytest.fixture(autouse=True)
+def fake_client() -> Generator[type[FakeClient]]:
+    """Use the stand-in everywhere the integration makes a client."""
+    FakeClient.instances = []
+    FakeClient.login_error = None
+    FakeClient.connections = [CONNECTION]
+    FakeClient.requested = False
+    with (
+        patch("custom_components.inbw_water.InbwClient", FakeClient),
+        patch("custom_components.inbw_water.config_flow.InbwClient", FakeClient),
+    ):
+        yield FakeClient
+
+
+async def _setup(
+    hass: HomeAssistant, options: dict[str, Any] | None = None
+) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=EMAIL,
+        title="s•••@e•••.com",
+        data={CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"},
+        options=options or {},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return entry
+
+
+def _price_entry(hass: HomeAssistant, answers: list[dict[str, Any]]) -> MockConfigEntry:
+    """Add a loaded be_water_prices entry whose bill_cost records its calls."""
+    entry = MockConfigEntry(domain="be_water_prices", data={"utility": "inbw"})
+    entry.add_to_hass(hass)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+
+    async def bill_cost(call: ServiceCall) -> ServiceResponse:
+        answers.append(dict(call.data))
+        return {
+            "region": "wallonia",
+            "months_on_stand_in_card": ["2025-11", "2025-12"],
+            "periods": [
+                {
+                    "start": "2025-11-20",
+                    "end": "2026-11-17",
+                    "stand_in": False,
+                    "valid_from": "2026-01-01",
+                    "vat_rate": 0.06,
+                    "cvd_eur_per_m3": 2.6,
+                    "cva_eur_per_m3": 2.748,
+                    "fse_eur_per_m3": 0.0339,
+                    "fixed": 133.7,
+                    "volumetric": 864.62,
+                }
+            ],
+        }
+
+    hass.services.async_register(
+        "be_water_prices",
+        "bill_cost",
+        bill_cost,
+        supports_response=SupportsResponse.ONLY,
+    )
+    return entry
+
+
+async def test_user_flow_creates_a_masked_entry(hass: HomeAssistant) -> None:
+    """The login is titled without the address in it."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    with patch("custom_components.inbw_water.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "s•••@e•••.com"
+    assert result["result"].unique_id == EMAIL
+
+
+@pytest.mark.parametrize(
+    ("error", "connections", "expected"),
+    [
+        (InbwAuthError("no"), [CONNECTION], "invalid_auth"),
+        (InbwConnectionError("down"), [CONNECTION], "cannot_connect"),
+        (None, [], "no_connections"),
+    ],
+)
+async def test_user_flow_errors(
+    hass: HomeAssistant,
+    error: Exception | None,
+    connections: list[Connection],
+    expected: str,
+) -> None:
+    """Each failure comes back as its own error on the form."""
+    FakeClient.login_error = error
+    FakeClient.connections = connections
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: "pw"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": expected}
+
+
+async def test_a_login_set_up_twice_is_refused(hass: HomeAssistant) -> None:
+    """The same email, however written, is one login."""
+    await _setup(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: " Someone@Example.com ", CONF_PASSWORD: "pw"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_entities_show_the_bill_and_the_advances(hass: HomeAssistant) -> None:
+    """After the first read the bill, the advance and the request are shown."""
+    await _setup(hass)
+    bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
+    assert bill is not None
+    assert float(bill.state) == 1006.39
+    assert bill.attributes["balance"] == 265.9
+    assert bill.attributes["period_end"] == "2026-11-18"
+    assert len(bill.attributes["lines"]) == 9
+    advance = hass.states.get(f"sensor.{PREFIX}_current_advance")
+    assert advance is not None
+    assert float(advance.state) == 251.6
+    needed = hass.states.get(f"sensor.{PREFIX}_advance_needed")
+    assert needed is not None
+    assert needed.attributes["rates_from"] == "bill"
+    assert float(needed.state) == pytest.approx(
+        needed.attributes["expected_bill"] / 3, abs=0.01
+    )
+    requested = hass.states.get(f"binary_sensor.{PREFIX}_reading_requested")
+    assert requested is not None
+    assert requested.state == "off"
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    assert difference.state == "unknown"
+    assert "no price entry" in difference.attributes["last_error"]
+
+
+async def test_a_bill_is_downloaded_once(hass: HomeAssistant) -> None:
+    """Later reads and a restart list the invoices only."""
+    entry = await _setup(hass)
+    assert FakeClient.instances[-1].pdfs == 1
+    await entry.runtime_data.async_refresh_now()
+    assert FakeClient.instances[-1].pdfs == 1
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert FakeClient.instances[-1].pdfs == 0
+    bill = hass.states.get(f"sensor.{PREFIX}_last_yearly_bill")
+    assert bill is not None
+    assert float(bill.state) == 1006.39
+
+
+async def test_the_bill_is_checked_against_the_price_entry(hass: HomeAssistant) -> None:
+    """bill_cost is asked for the bill's days and volume, and the result shown."""
+    calls: list[dict[str, Any]] = []
+    price = _price_entry(hass, calls)
+    await _setup(hass, {CONF_CONNECTIONS: {"4242": {CONF_PRICE_ENTRY: price.entry_id}}})
+    assert calls == [
+        {
+            "entry_id": price.entry_id,
+            "start": "2025-11-20",
+            "end": "2026-11-17",
+            "volume": 174.0,
+        }
+    ]
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    # 864.62 for the volume and the bill's own fees, 142.51 with VAT.
+    assert float(difference.state) == round(1006.39 - (864.62 + 142.51), 2)
+    assert difference.attributes["months_on_stand_in_card"] == ["2025-11", "2025-12"]
+    disagrees = hass.states.get(f"binary_sensor.{PREFIX}_bill_disagrees")
+    assert disagrees is not None
+    assert disagrees.state == "off"
+    needed = hass.states.get(f"sensor.{PREFIX}_advance_needed")
+    assert needed is not None
+    assert needed.attributes["rates_from"] == "price_entry"
+
+
+async def test_a_price_entry_for_another_utility_is_not_asked(
+    hass: HomeAssistant,
+) -> None:
+    """Only an inBW entry prices an inBW bill."""
+    calls: list[dict[str, Any]] = []
+    price = _price_entry(hass, calls)
+    hass.config_entries.async_update_entry(price, data={"utility": "swde"})
+    await _setup(hass, {CONF_CONNECTIONS: {"4242": {CONF_PRICE_ENTRY: price.entry_id}}})
+    assert calls == []
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    assert "not for inBW" in difference.attributes["last_error"]
+
+
+async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
+    """No meter, or no request, sends nothing; a request sends whole m³."""
+    entry = await _setup(hass)
+    button = f"button.{PREFIX}_submit_reading"
+    with pytest.raises(HomeAssistantError, match="No water meter sensor"):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": button}, blocking=True
+        )
+
+    hass.states.async_set("sensor.water", "1203.987", {"unit_of_measurement": "m³"})
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_CONNECTIONS: {"4242": {CONF_METER: "sensor.water"}}}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await hass.services.async_call(
+        "button", "press", {"entity_id": button}, blocking=True
+    )
+    assert FakeClient.instances[-1].readings[0][2] == 1203
+
+    hass.states.async_set("sensor.water", "1204500", {"unit_of_measurement": "L"})
+    await hass.services.async_call(
+        "button", "press", {"entity_id": button}, blocking=True
+    )
+    assert FakeClient.instances[-1].readings[1][2] == 1204
+
+
+async def test_options_set_the_meter_and_price_entry(hass: HomeAssistant) -> None:
+    """The only inBW price entry is suggested, and both are stored."""
+    price = _price_entry(hass, [])
+    entry = await _setup(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "connection"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_METER: "sensor.water", CONF_PRICE_ENTRY: price.entry_id},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_CONNECTIONS] == {
+        "4242": {CONF_METER: "sensor.water", CONF_PRICE_ENTRY: price.entry_id}
+    }
+
+
+async def test_a_refused_password_asks_for_a_new_one(hass: HomeAssistant) -> None:
+    """Setup refused by the portal starts reauthentication, which stores the new one."""
+    FakeClient.login_error = InbwAuthError("refused")
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=EMAIL, data={CONF_EMAIL: EMAIL, CONF_PASSWORD: "old"}
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+    FakeClient.login_error = None
+    result = await hass.config_entries.flow.async_configure(
+        flows[0]["flow_id"], {CONF_PASSWORD: "new"}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_PASSWORD] == "new"
+
+
+async def test_diagnostics_leave_out_who_it_is(hass: HomeAssistant) -> None:
+    """No email, password, meter or connection number in diagnostics."""
+    entry = await _setup(hass)
+    found = await async_get_config_entry_diagnostics(hass, entry)
+    text = str(found)
+    for secret in (EMAIL, "pw", "999000111", "ZZ00010002", "226000001"):
+        assert secret not in text
+    assert found["connections"][0]["bill"]["cost_incl"] == 1006.39

@@ -1,0 +1,157 @@
+# Copyright (c) 2026 Renaud Allard <renaud@allard.it>
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice,
+#    this list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+# ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+# LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+# POSSIBILITY OF SUCH DAMAGE.
+
+"""Reading yearly bills."""
+
+import pytest
+
+from custom_components.inbw_water.bill import BillFormatError, YearlyBill, parse_bill
+from custom_components.inbw_water.bill_pdf import BillPdfError, pdf_rows
+
+from .bill_pdf import advance_bill, yearly_bill
+
+
+def _parse(data: bytes) -> YearlyBill:
+    return parse_bill(pdf_rows(data))
+
+
+def test_yearly_bill_is_read_whole() -> None:
+    """Every figure of the November 2026 bill comes out as printed."""
+    bill = _parse(yearly_bill())
+    assert (bill.number, bill.issued, bill.meter, bill.connection) == (
+        "226000001",
+        "2026-11-23",
+        "999000111",
+        "ZZ00010002",
+    )
+    assert (bill.start, bill.end, bill.days, bill.volume) == (
+        "2025-11-20",
+        "2026-11-18",
+        363,
+        174,
+    )
+    assert (bill.cost, bill.cost_incl, bill.advances, bill.total_incl) == (
+        949.43,
+        1006.39,
+        -740.49,
+        265.9,
+    )
+    assert bill.readings[0].first == 988
+    assert bill.readings[0].last == 1162
+    assert (bill.next_advance, bill.advance_frequency, bill.advance_count) == (
+        251.6,
+        "Trimestrielle",
+        3,
+    )
+    assert (bill.next_advance_month, bill.next_reading_month) == ("2027-02", "2027-11")
+    kinds = [line.kind for line in bill.lines]
+    assert kinds == [
+        "fee_distribution",
+        "distribution_tier1",
+        "distribution_tier2",
+        "fee_sanitation",
+        "sanitation_tier1",
+        "sanitation_tier1",
+        "sanitation_tier2",
+        "social_fund",
+        "social_fund",
+    ]
+    fee = bill.lines[0]
+    assert (fee.start, fee.end, fee.quantity, fee.unit, fee.unit_price) == (
+        "2026-11-01",
+        "2027-10-31",
+        365.0,
+        "day",
+        0.14247,
+    )
+    assert bill.lines[1].tariff == "2025-02-01"
+    assert bill.lines[6].tariff == "2026-01-01"
+    assert bill.lines[4].tariff is None
+    assert {line.vat for line in bill.lines} == {0.06}
+
+
+def test_bill_survives_the_store() -> None:
+    """A bill rebuilt from its plain data is the same bill."""
+    bill = _parse(yearly_bill())
+    assert YearlyBill.from_dict(bill.as_dict()) == bill
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"374,40": "374,41", "465,40": "465,41"}, "line does not add up"),
+        ({"465,40": "466,40"}, "do not add up to their subtotal"),
+        ({"396,864": "396,964", "493,324": "493,424"}, "line VAT"),
+        ({"396,864": "396,964"}, "with VAT do not add up"),
+        ({"174": "175"}, "distribution bills"),
+        ({"949,43": "949,53"}, "cost of the period"),
+        ({"250,85": "250,95"}, "the total is not"),
+        ({"1.006,39": "1.016,39"}, "the cost with VAT"),
+        ({"363": "364"}, "days billed"),
+        ({"(1)": "(2)"}, "unknown VAT code"),
+        ({"m³": "l"}, "unknown row"),
+    ],
+)
+def test_a_bill_that_does_not_add_up_is_refused(
+    changes: dict[str, str], message: str
+) -> None:
+    """One figure off anywhere refuses the whole bill."""
+    with pytest.raises(BillFormatError, match=message):
+        _parse(yearly_bill(**changes))
+
+
+def test_an_unknown_row_refuses_the_bill() -> None:
+    """A row the table does not know is not passed over."""
+    extra = [[(660, "Réduction exceptionnelle"), (4950, "-10,00")]]
+    with pytest.raises(BillFormatError, match="unknown row"):
+        _parse(yearly_bill(add=extra))
+
+
+def test_a_reading_not_giving_its_volume_is_refused() -> None:
+    """The index pair has to give the volume billed."""
+    with pytest.raises(BillFormatError, match="reading pair"):
+        _parse(yearly_bill(**{"988": "987"}))
+
+
+def test_an_advance_invoice_is_not_a_yearly_bill() -> None:
+    """An advance has no detail table to read."""
+    with pytest.raises(BillFormatError, match="no detail"):
+        _parse(advance_bill())
+
+
+@pytest.mark.parametrize(
+    "data", [b"not a pdf", b"%PDF-1.4\n" + b"0" * (5 * 1024 * 1024)]
+)
+def test_what_is_not_a_bill_pdf_is_refused(data: bytes) -> None:
+    """Anything but a bill sized PDF is refused before pypdf reads it."""
+    with pytest.raises(BillPdfError):
+        pdf_rows(data)
+
+
+def test_a_damaged_pdf_is_refused() -> None:
+    """Pypdf failing on a file comes out as one error."""
+    with pytest.raises(BillPdfError):
+        pdf_rows(
+            b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n"
+        )

@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bei mon-eau.inbw.be anmelden",
+        "description": "Die E-Mail-Adresse und das Passwort Ihres inBW-Kundenkontos.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Anmeldung ändern",
+        "description": "Die E-Mail-Adresse und das Passwort Ihres inBW-Kundenkontos. Die neue Anmeldung muss dieselben Anschlüsse erreichen.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Das Portal akzeptiert das Passwort nicht mehr. Geben Sie das aktuelle ein.",
+        "data": {
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Das Portal hat die E-Mail-Adresse oder das Passwort abgelehnt.",
+      "sign_in_failed": "Das Portal hat die Anmeldung nicht abgeschlossen. Versuchen Sie es später erneut.",
+      "cannot_connect": "Das Portal ist nicht erreichbar.",
+      "no_connections": "Das Konto führt keinen Wasseranschluss."
+    },
+    "abort": {
+      "already_configured": "Diese Anmeldung ist bereits eingerichtet.",
+      "login_in_use": "Ein anderer Eintrag verwendet diese Anmeldung bereits.",
+      "reauth_successful": "Das Passwort wurde aktualisiert.",
+      "reconfigure_successful": "Die Anmeldung wurde aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Anschluss",
+        "description": "Wählen Sie den einzurichtenden Anschluss.",
+        "data": {
+          "connection": "Anschluss"
+        }
+      },
+      "connection": {
+        "title": "Zähler {meter}",
+        "description": "Beides ist optional. Der Zählersensor sendet einen Zählerstand, wenn inBW einen anfordert, und lässt die Schätzung des Abschlags Ihrem Verbrauch folgen. Der Preiseintrag prüft die Jahresrechnung gegen die Integration be_water_prices.",
+        "data": {
+          "meter": "Wasserzählersensor",
+          "price_entry": "be_water_prices-Eintrag"
+        },
+        "data_description": {
+          "meter": "Ein Sensor mit dem Zählerstand, wie ihn der Zähler zeigt.",
+          "price_entry": "Ein Eintrag von be_water_prices für inBW."
+        }
+      }
+    },
+    "abort": {
+      "entry_not_loaded": "Der Eintrag muss geladen sein, um eingerichtet zu werden."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bill_disagrees": {
+        "name": "Rechnung weicht ab"
+      },
+      "reading_requested": {
+        "name": "Zählerstand angefordert"
+      }
+    },
+    "button": {
+      "submit_reading": {
+        "name": "Zählerstand senden"
+      }
+    },
+    "sensor": {
+      "advance_needed": {
+        "name": "Nötiger Abschlag"
+      },
+      "bill_difference": {
+        "name": "Rechnungsdifferenz"
+      },
+      "current_advance": {
+        "name": "Aktueller Abschlag"
+      },
+      "last_yearly_bill": {
+        "name": "Letzte Jahresrechnung"
+      }
+    }
+  },
+  "exceptions": {
+    "no_meter": {
+      "message": "Für diesen Anschluss ist kein Wasserzählersensor festgelegt."
+    },
+    "meter_unreadable": {
+      "message": "Der Wasserzählersensor zeigt keinen verwendbaren Zählerstand."
+    },
+    "reading_not_requested": {
+      "message": "inBW fordert derzeit keinen Zählerstand an. Außerhalb einer Anforderung würde das Portal ihn als Antrag auf Änderung der Abschläge werten."
+    },
+    "reading_below_last_index": {
+      "message": "Der Zähler zeigt weniger als der zuletzt abgerechnete Stand, {detail} m³."
+    },
+    "reading_not_after_last_reading": {
+      "message": "Ein Zählerstand muss nach dem letzten datiert sein, vom {detail}."
+    },
+    "reading_form_changed": {
+      "message": "Das Zählerstandsformular des Portals hat sich geändert. Es wurde nichts gesendet."
+    },
+    "reading_unexpected_answer": {
+      "message": "Das Portal hat unerwartet auf den Zählerstand geantwortet ({detail}). Prüfen Sie ihn auf mon-eau.inbw.be."
+    },
+    "reading_refused": {
+      "message": "Das Portal hat den Zählerstand abgelehnt: {detail}"
+    },
+    "sign_in_failed": {
+      "message": "Das Portal hat die Anmeldung nicht durchgeführt."
+    },
+    "cannot_connect": {
+      "message": "Das Portal ist nicht erreichbar: {error}"
+    }
+  }
+}
