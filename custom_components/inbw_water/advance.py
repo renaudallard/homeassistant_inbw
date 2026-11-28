@@ -59,6 +59,8 @@ from .portal import Advances
 # the last reading, plus some room, is not the meter billed.
 PLAUSIBLE_PACE = 3.0
 PLAUSIBLE_ROOM_M3 = 50.0
+# The longest a period between two readings is taken to run.
+MAX_PERIOD_DAYS = 731
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,14 +137,15 @@ def next_reading(bill: YearlyBill) -> date:
     """Return the day the next reading is expected.
 
     The bill names the month; the day is the one of the last reading,
-    within that month. Without a month, a year after the last reading.
+    within that month. Without a month, or with one not within two years
+    after the last reading, a year after the last reading.
     """
     last = date.fromisoformat(bill.end)
     if bill.next_reading_month:
         year, month = (int(part) for part in bill.next_reading_month.split("-"))
         day = min(last.day, calendar.monthrange(year, month)[1])
         candidate = date(year, month, day)
-        if candidate > last:
+        if last < candidate <= last + timedelta(days=MAX_PERIOD_DAYS):
             return candidate
     return last + timedelta(days=365)
 

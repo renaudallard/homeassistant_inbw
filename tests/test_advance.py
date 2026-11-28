@@ -90,6 +90,16 @@ def test_next_reading_is_the_day_of_the_last_in_the_month_named() -> None:
     assert next_reading(_bill()) == date(2027, 11, 18)
 
 
+@pytest.mark.parametrize("month", ["9999-11", "2030-11", "2026-10"])
+def test_a_next_reading_month_out_of_reach_is_a_year_on(month: str) -> None:
+    """A month past two years, or not after the last reading, is not used."""
+    bill = replace(_bill(), next_reading_month=month)
+    assert next_reading(bill) == date(2027, 11, 18)
+    rates = bill_rates(bill)
+    assert rates is not None
+    assert estimate(bill, ADVANCES, rates, None, date(2026, 12, 1)).needed
+
+
 def test_a_year_like_the_last_costs_what_the_last_did() -> None:
     """The last year's volume over a year, at its rates, is about its bill."""
     rates = bill_rates(_bill())
