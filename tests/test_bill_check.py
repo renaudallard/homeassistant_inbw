@@ -24,6 +24,7 @@
 
 """Holding a bill against what be_water_prices prices it at."""
 
+import math
 from typing import Any
 
 import pytest
@@ -201,6 +202,15 @@ def test_a_fee_on_a_stand_in_card_is_not_judged() -> None:
         {
             "region": "wallonia",
             "periods": [period("2025-11-20", "2026-11-17", cvd_eur_per_m3=True)],
+        },
+        {
+            "region": "wallonia",
+            "periods": [period("2025-11-20", "2026-11-17", cva_eur_per_m3=math.nan)],
+        },
+        {
+            "region": "wallonia",
+            "periods": [period("2025-11-20", "2026-11-17")],
+            "months_on_stand_in_card": 3,
         },
     ],
 )

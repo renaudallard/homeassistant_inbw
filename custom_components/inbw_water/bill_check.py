@@ -51,6 +51,7 @@ come to more than 5 EUR or 1 % of the bill, whichever is more.
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+import math
 from typing import Any
 
 from .bill import BillLine, YearlyBill
@@ -104,6 +105,9 @@ class BillCheck:
 
 def _float(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise BillCheckError("the price entry answered without a figure")
+    # A NaN fails every comparison, so a line priced on one would never be off.
+    if not math.isfinite(value):
         raise BillCheckError("the price entry answered without a figure")
     return float(value)
 
@@ -246,6 +250,8 @@ def check_bill(bill: YearlyBill, answer: dict[str, Any]) -> BillCheck:
 
     expected = round(volumetric + fees, 2)
     stand_in = answer.get("months_on_stand_in_card") or []
+    if not isinstance(stand_in, list):
+        raise BillCheckError("the price entry answered in an unknown shape")
     return BillCheck(
         expected=expected,
         difference=round(bill.cost_incl - expected, 2),
