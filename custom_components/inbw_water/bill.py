@@ -51,8 +51,6 @@ from .portal import month_of
 CENT = 0.0051
 # Lines with VAT are printed to a tenth of a cent.
 MILLI = 0.0011
-# The cost with VAT is the bill's total plus the advances, each rounded.
-TOTAL_SLACK = 0.025
 
 _NUMBER = re.compile(r"-?\d{1,3}(?:\.\d{3})*(?:,\d+)?")
 _INTEGER = re.compile(r"\d{1,3}(?:\.\d{3})*")
@@ -420,7 +418,7 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
         raise BillFormatError("no total in the bill")
     if abs(cost + advances_excl - total_excl) > CENT:
         raise BillFormatError("the total is not the cost less the advances")
-    if abs(total_incl - advances - cost_incl) > TOTAL_SLACK:
+    if abs(total_incl - advances - cost_incl) > CENT:
         raise BillFormatError("the cost with VAT is not the total plus the advances")
     # The VAT table taxes what is left once the advances are taken off.
     if abs(sum(base for _, _, base, _ in table) - total_excl) > CENT or any(
