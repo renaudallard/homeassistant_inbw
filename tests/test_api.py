@@ -203,6 +203,10 @@ async def test_a_page_too_large_is_refused(
     monkeypatch.setattr(api, "PAGE_LIMIT", 100)
     with pytest.raises(api.InbwConnectionError, match="too large"):
         await client.async_invoices("4242")
+    # Small enough compressed, too large once unpacked.
+    limit = len(gzip.compress(INVOICES.encode())) + 10
+    assert len(INVOICES.encode()) > limit
+    monkeypatch.setattr(api, "PAGE_LIMIT", limit)
     stand_in.gzip = True
     with pytest.raises(api.InbwConnectionError, match="too large"):
         await client.async_invoices("4242")
