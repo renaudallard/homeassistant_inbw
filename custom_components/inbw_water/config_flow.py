@@ -107,7 +107,9 @@ def _known_numbers(hass: HomeAssistant, entry: ConfigEntry) -> set[str]:
     prefix = f"{entry.entry_id}_"
     return {
         key.removeprefix(prefix)
-        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(hass), entry.entry_id
+        )
         for domain, key in device.identifiers
         if domain == DOMAIN and key.startswith(prefix)
     }

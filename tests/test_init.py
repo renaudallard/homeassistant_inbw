@@ -32,12 +32,12 @@ from unittest.mock import patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.inbw_water.advance import Rates, period_cost
 from custom_components.inbw_water.api import (
     InbwAuthError,
     InbwConnectionError,
     InbwReadingError,
 )
-from custom_components.inbw_water.advance import Rates, period_cost
 from custom_components.inbw_water.const import (
     CONF_CONNECTIONS,
     CONF_METER,

@@ -142,7 +142,9 @@ def test_an_unknown_row_refuses_the_bill() -> None:
 def test_a_line_of_an_unknown_label_refuses_the_bill() -> None:
     """A well formed line billing something this does not know is not kept."""
     with pytest.raises(BillFormatError, match="unknown line"):
-        _parse(yearly_bill(**{"Redevance annuelle (20xCVD / 365j)": "Redevance spéciale"}))
+        _parse(
+            yearly_bill(**{"Redevance annuelle (20xCVD / 365j)": "Redevance spéciale"})
+        )
 
 
 def test_a_reading_not_giving_its_volume_is_refused() -> None:
@@ -205,7 +207,11 @@ def test_a_stream_pypdf_cannot_decode_is_refused() -> None:
 
 @pytest.mark.parametrize(
     ("quantity", "price", "total"),
-    [("150", "0,03390", "5,08"), ("150", "0,03390", "5,09"), ("365", "0,14300", "52,20")],
+    [
+        ("150", "0,03390", "5,08"),
+        ("150", "0,03390", "5,09"),
+        ("365", "0,14300", "52,20"),
+    ],
 )
 def test_a_line_on_a_half_cent_rounds_either_way(
     quantity: str, price: str, total: str

@@ -259,12 +259,11 @@ def _after(rows: list[list[str]], first: str) -> int:
 
 def _vat_table(rows: list[list[str]]) -> list[tuple[str, float, float, float]]:
     """Return the code, rate, base and VAT of each row of the VAT table."""
-    table: list[tuple[str, float, float, float]] = []
-    for row in rows[_after(rows, "Code") :]:
-        if len(row) == 4 and row[0].isdigit() and (rate := _RATE.fullmatch(row[1])):
-            table.append(
-                (row[0], int(rate.group(1)) / 100, _number(row[2]), _number(row[3]))
-            )
+    table = [
+        (row[0], int(rate.group(1)) / 100, _number(row[2]), _number(row[3]))
+        for row in rows[_after(rows, "Code") :]
+        if len(row) == 4 and row[0].isdigit() and (rate := _RATE.fullmatch(row[1]))
+    ]
     if not table:
         raise BillFormatError("no VAT rate in the bill")
     return table
