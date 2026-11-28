@@ -121,7 +121,6 @@ def test_bill_survives_the_store() -> None:
         ),
         ({"15,05": "15,15"}, "VAT table"),
         ({"265,90": "265,91", "1.006,39": "1.006,40"}, "the total with VAT"),
-        ({"363": "364"}, "days billed"),
         ({"(1)": "(2)"}, "unknown VAT code"),
         ({"m³": "l"}, "unknown row"),
     ],
@@ -153,6 +152,28 @@ def test_a_reading_not_giving_its_volume_is_refused() -> None:
     """The index pair has to give the volume billed."""
     with pytest.raises(BillFormatError, match="reading pair"):
         _parse(yearly_bill(**{"988": "987"}))
+
+
+def test_a_reading_not_giving_its_days_is_refused() -> None:
+    """The days a reading row prints have to be those between its dates."""
+    pages = pdf_rows(yearly_bill())
+    for rows in pages:
+        for row in rows:
+            if "index transmis par indexphone" in row:
+                row[row.index("363")] = "12"
+    with pytest.raises(BillFormatError, match="does not give its days"):
+        parse_bill(pages)
+
+
+def test_days_billed_not_between_the_readings_are_refused() -> None:
+    """The period's days have to be those from the first reading to the last."""
+    pages = pdf_rows(yearly_bill())
+    for rows in pages:
+        for row in rows:
+            if row[0].startswith("Nombre de jours"):
+                row[1] = "364"
+    with pytest.raises(BillFormatError, match="days billed"):
+        parse_bill(pages)
 
 
 def test_an_advance_invoice_is_not_a_yearly_bill() -> None:

@@ -432,6 +432,9 @@ def parse_bill(pages: list[list[list[str]]]) -> YearlyBill:
     for reading in readings:
         if reading.last - reading.first != reading.volume:
             raise BillFormatError("a reading pair does not give its volume")
+        span = date.fromisoformat(reading.end) - date.fromisoformat(reading.start)
+        if span.days != reading.days:
+            raise BillFormatError("a reading pair does not give its days")
 
     start = min(reading.start for reading in readings)
     end = max(reading.end for reading in readings)
