@@ -63,6 +63,7 @@ from homeassistant.core import (
 )
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from .bill_pdf import yearly_bill
@@ -293,6 +294,17 @@ async def test_entities_show_the_bill_and_the_advances(hass: HomeAssistant) -> N
     assert difference is not None
     assert difference.state == "unknown"
     assert "no price entry" in difference.attributes["last_error"]
+
+
+async def test_no_connection_listed_keeps_the_devices(hass: HomeAssistant) -> None:
+    """The portal listing none on a reload retries rather than empties the entry."""
+    entry = await _setup(hass)
+    FakeClient.connections = []
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert len(devices) == 1
 
 
 async def test_a_bill_is_downloaded_once(hass: HomeAssistant) -> None:

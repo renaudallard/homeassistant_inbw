@@ -60,6 +60,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: InbwConfigEntry) -> bool
         raise ConfigEntryNotReady(str(err)) from err
     except InbwConnectionError as err:
         raise ConfigEntryNotReady(str(err)) from err
+    if not connections:
+        # An account set up with connections listing none is the portal
+        # failing: taking every device away would lose their settings.
+        raise ConfigEntryNotReady("the portal lists no connection")
 
     coordinator = InbwCoordinator(hass, entry, client, connections)
     await coordinator.async_load()
