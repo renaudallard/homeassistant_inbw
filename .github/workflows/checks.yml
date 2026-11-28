@@ -5,12 +5,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+# They run code they do not pin, and install packages: no write token,
+# and no token left in the checkout.
+permissions:
+  contents: read
+
 jobs:
   checks:
     name: Lint, type check and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:

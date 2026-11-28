@@ -8,12 +8,19 @@ on:
     - cron: "23 4 * * 1"
   workflow_dispatch:
 
+# They run code they do not pin, and install packages: no write token,
+# and no token left in the checkout.
+permissions:
+  contents: read
+
 jobs:
   hacs:
     name: Validate the repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: hacs/action@main
         with:
           category: integration
