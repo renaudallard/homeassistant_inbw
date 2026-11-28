@@ -32,7 +32,11 @@ from unittest.mock import patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.inbw_water.api import InbwAuthError, InbwConnectionError
+from custom_components.inbw_water.api import (
+    InbwAuthError,
+    InbwConnectionError,
+    InbwReadingError,
+)
 from custom_components.inbw_water.const import (
     CONF_CONNECTIONS,
     CONF_METER,
@@ -133,6 +137,8 @@ class FakeClient:
     async def async_submit_reading(
         self, connection: str, day: date, index: int
     ) -> None:
+        if not FakeClient.requested:
+            raise InbwReadingError("not_requested")
         self.readings.append((connection, day, index))
 
 
@@ -352,6 +358,13 @@ async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
         entry, options={CONF_CONNECTIONS: {"4242": {CONF_METER: "sensor.water"}}}
     )
     await hass.async_block_till_done(wait_background_tasks=True)
+    with pytest.raises(HomeAssistantError, match="not asking for a reading"):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": button}, blocking=True
+        )
+    assert FakeClient.instances[-1].readings == []
+
+    FakeClient.requested = True
     await hass.services.async_call(
         "button", "press", {"entity_id": button}, blocking=True
     )
