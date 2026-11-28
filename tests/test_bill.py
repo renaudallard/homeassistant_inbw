@@ -279,7 +279,8 @@ FUND = "Contribution fonds social"
     "cells",
     [
         [FUND, "1" + ".000" * 110, "m³", "0,03390", "5,09", "(1)", "0"],
-        [FUND, "150", "m³", "9" + ".999" * 110, "5,09", "(1)", "0"],
+        # Infinity times no m³ is NaN, which no comparison would refuse.
+        [FUND, "0", "m³", "9" + ".999" * 110, "0,00", "(1)", "0"],
         [FUND, "\u0661\u0665\u0660", "m³", "0,03390", "5,09", "(1)", "0"],
     ],
 )
