@@ -25,15 +25,31 @@
 """Diagnostics: what was read and why the rest was not, without who it is."""
 
 from dataclasses import asdict
+import re
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 
-from .coordinator import InbwConfigEntry
+from .coordinator import ConnectionState, InbwConfigEntry
 
 TO_REDACT = {CONF_EMAIL, CONF_PASSWORD, "meter", "number", "connection", "id"}
+REDACTED = "**REDACTED**"
+# What looks like a meter, invoice or connection number in a message: a
+# row of a bill that was refused is quoted in it.
+_REFERENCE = re.compile(r"\d{6,}|[A-Z]{2}/\d{4}/\d{4}")
+
+
+def _scrub(state: ConnectionState, text: str | None) -> str | None:
+    """Return a message without the references of the connection in it."""
+    if text is None:
+        return None
+    connection = state.connection
+    for secret in (connection.number, connection.meter, connection.id):
+        if secret:
+            text = text.replace(secret, REDACTED)
+    return _REFERENCE.sub(REDACTED, text)
 
 
 async def async_get_config_entry_diagnostics(
@@ -60,11 +76,11 @@ async def async_get_config_entry_diagnostics(
                     "lines": len(bill.lines),
                     "next_reading_month": bill.next_reading_month,
                 },
-                "bill_error": state.bill_error,
+                "bill_error": _scrub(state, state.bill_error),
                 "advances": asdict(state.advances) if state.advances else None,
-                "advances_error": state.advances_error,
+                "advances_error": _scrub(state, state.advances_error),
                 "reading_requested": state.reading.requested if state.reading else None,
-                "reading_error": state.reading_error,
+                "reading_error": _scrub(state, state.reading_error),
                 "check": None
                 if state.check is None
                 else {
@@ -74,9 +90,9 @@ async def async_get_config_entry_diagnostics(
                     "unchecked": state.check.unchecked,
                     "stand_in_months": state.check.stand_in_months,
                 },
-                "check_error": state.check_error,
+                "check_error": _scrub(state, state.check_error),
                 "advance_needed": state.advance.needed if state.advance else None,
-                "advance_error": state.advance_error,
+                "advance_error": _scrub(state, state.advance_error),
                 "options": coordinator.options(state.connection.id),
             }
         )

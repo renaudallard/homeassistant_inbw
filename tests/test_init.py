@@ -525,3 +525,15 @@ async def test_diagnostics_leave_out_who_it_is(hass: HomeAssistant) -> None:
     for secret in (EMAIL, "pw", "999000111", "ZZ00010002", "226000001"):
         assert secret not in text
     assert found["connections"][0]["bill"]["cost_incl"] == 1006.39
+
+
+async def test_diagnostics_scrub_references_from_messages(hass: HomeAssistant) -> None:
+    """A refused row quoted in a message does not carry the meter out."""
+    entry = await _setup(hass)
+    state = entry.runtime_data.data["4242"]
+    state.bill_error = "unknown reading row: 999000111 20/11/25 ZZ/0001/0002 4242"
+    found = await async_get_config_entry_diagnostics(hass, entry)
+    message = found["connections"][0]["bill_error"]
+    for secret in ("999000111", "ZZ/0001/0002", "4242"):
+        assert secret not in message
+    assert message.startswith("unknown reading row: ")
