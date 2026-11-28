@@ -306,7 +306,7 @@ class InbwClient:
             "index_reading[new_index]": str(index),
         }
         fields = [(name, given.get(name, value)) for name, value in form.fields]
-        if {name for name, _ in fields} < set(given):
+        if not set(given) <= {name for name, _ in fields}:
             raise InbwReadingError("form_changed")
         path = f"/client/releve-d-index/{connection}"
         status, location, _, body = await self._fetch("POST", path, fields)

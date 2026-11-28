@@ -50,6 +50,7 @@ class Portal:
         self.waiting = True
         self.gzip = False
         self.reply_status = 302
+        self.rename: tuple[str, str] | None = None
 
     def app(self) -> web.Application:
         app = web.Application()
@@ -104,7 +105,10 @@ class Portal:
         return web.Response(body=b"%PDF-1.4 bill", content_type="application/pdf")
 
     async def reading(self, request: web.Request) -> web.Response:
-        return await self.page(reading_page(self.waiting))(request)
+        markup = reading_page(self.waiting)
+        if self.rename:
+            markup = markup.replace(*self.rename)
+        return await self.page(markup)(request)
 
     async def post_reading(self, request: web.Request) -> web.Response:
         if not self._signed_in(request):
@@ -244,6 +248,19 @@ async def test_reading_sent_only_when_asked(
             "index_reading[_token]": "tok",
         }
     ]
+
+
+async def test_a_form_without_the_index_is_not_posted(
+    portal: tuple[Portal, ClientSession],
+) -> None:
+    """A field renamed on the portal stops the reading before anything is sent."""
+    stand_in, session = portal
+    stand_in.rename = ("[new_index]", "[index]")
+    client = api.InbwClient(session, "a@b.c", "secret")
+    with pytest.raises(api.InbwReadingError) as caught:
+        await client.async_submit_reading("4242", date(2026, 12, 1), 1200)
+    assert caught.value.reason == "form_changed"
+    assert stand_in.posted == []
 
 
 @pytest.mark.parametrize("status", [200, 422])
