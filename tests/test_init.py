@@ -65,7 +65,7 @@ from homeassistant.core import (
 )
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .bill_pdf import yearly_bill
@@ -299,6 +299,24 @@ async def test_reconfigure_keeps_to_the_same_connections(hass: HomeAssistant) ->
     assert result["reason"] == "reconfigure_successful"
     assert entry.unique_id == "other@example.com"
     assert entry.data[CONF_PASSWORD] == "pw2"
+
+
+async def test_two_logins_of_one_connection_each_have_its_entities(
+    hass: HomeAssistant,
+) -> None:
+    """Unique ids belong to the entry, so a second login is not left empty."""
+    first = await _setup(hass)
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="other@example.com",
+        data={CONF_EMAIL: "other@example.com", CONF_PASSWORD: "pw"},
+    )
+    second.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    registry = er.async_get(hass)
+    for entry in (first, second):
+        assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 7
 
 
 async def test_entities_show_the_bill_and_the_advances(hass: HomeAssistant) -> None:

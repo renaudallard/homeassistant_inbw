@@ -47,11 +47,11 @@ class InbwEntity(CoordinatorEntity[InbwCoordinator]):
         self._connection = connection
         found = coordinator.connections[connection]
         self._attr_translation_key = key
-        self._attr_unique_id = f"{found.number}_{key}"
+        # Of the entry, as the device is: two logins can reach one connection.
+        device = device_key(coordinator.config_entry.entry_id, found.number)
+        self._attr_unique_id = f"{device}_{key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={
-                (DOMAIN, device_key(coordinator.config_entry.entry_id, found.number))
-            },
+            identifiers={(DOMAIN, device)},
             name=f"inBW {found.meter}",
             manufacturer="inBW",
             model="Water connection",
