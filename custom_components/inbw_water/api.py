@@ -102,16 +102,18 @@ def _inflate(data: bytes, limit: int) -> bytes:
 
 
 def _path(location: str) -> str | None:
-    """Return the path a redirect points to on the portal, None if elsewhere."""
+    """Return the path a redirect points to on the portal, None if elsewhere.
+
+    The location is resolved against the portal first, so a relative one
+    such as "@host/x" cannot name another host once joined to the base.
+    """
     try:
-        url = URL(location)
+        url = URL(f"https://{HOST}/").join(URL(location))
     except ValueError:
         return None
-    if url.is_absolute() and (
-        url.scheme != "https" or url.raw_host != HOST or url.user
-    ):
+    if url.scheme != "https" or url.raw_host != HOST or url.user or url.port != 443:
         return None
-    return url.path
+    return url.raw_path
 
 
 class InbwClient:

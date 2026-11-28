@@ -212,6 +212,10 @@ def test_redirects_off_the_portal_are_not_followed() -> None:
     assert api._path("https://elsewhere.example/login") is None
     assert api._path("http://mon-eau.inbw.be/login") is None
     assert api._path("https://user@mon-eau.inbw.be/login") is None
+    assert api._path("@elsewhere.example/x") == "/@elsewhere.example/x"
+    assert api._path("//elsewhere.example/login") is None
+    assert api._path("https://mon-eau.inbw.be:8443/login") is None
+    assert api._path("client/x") == "/client/x"
 
 
 async def test_reading_sent_only_when_asked(
