@@ -138,7 +138,7 @@ The `lines` and `readings` are not written to the history.
 
 With a be_water_prices entry set, each new bill is priced by that entry's
 `bill_cost` action: what the bill's volume costs over the bill's days, card
-by card. Your be_water_prices has to be a release with that action.
+by card. That action came with be_water_prices 2026.11.3.
 
 - **Line by line.** Each line's unit price is held against the rate the
   Walloon rules give it on a card in force during the bill: half the CVD for
