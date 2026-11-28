@@ -272,6 +272,30 @@ def test_a_bill_cut_after_its_headings_is_refused() -> None:
         parse_bill([[["Détail de la facture"], ["Client n°"]]])
 
 
+FUND = "Contribution fonds social"
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        [FUND, "1" + ".000" * 110, "m³", "0,03390", "5,09", "(1)", "0"],
+        [FUND, "150", "m³", "9" + ".999" * 110, "5,09", "(1)", "0"],
+        [FUND, "\u0661\u0665\u0660", "m³", "0,03390", "5,09", "(1)", "0"],
+    ],
+)
+def test_numbers_too_long_or_not_ascii_are_refused(cells: list[str]) -> None:
+    """A number no bill prints is a refusal, never an overflow or infinity."""
+    with pytest.raises(BillFormatError):
+        _line("other", cells, {"1": 0.06})
+
+
+def test_a_tariff_of_year_zero_in_other_digits_is_no_tariff() -> None:
+    """Digits of another script are not read as a year 0."""
+    cells = ["Contribution fonds social au tarif \u0660\u0660\u0660\u0660"]
+    cells += ["150", "m³", "0,03390", "5,09", "(1)", "0,000"]
+    assert _line("other", cells, {"1": 0.06}).tariff is None
+
+
 def test_a_tariff_of_year_zero_is_no_tariff() -> None:
     """A year 0000 is read as no tariff rather than raising."""
     cells = ["Contribution fonds social au tarif 0000", "150", "m³"]

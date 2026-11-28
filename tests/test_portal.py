@@ -196,3 +196,4 @@ def test_months() -> None:
     assert portal.month_of("Prochain relevé : novembre 2027") == date(2027, 11, 1)
     assert portal.month_of("février 0000") is None
     assert portal.month_of("brumaire 2027") is None
+    assert portal.month_of("février \u0660\u0660\u0660\u0660") is None

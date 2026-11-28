@@ -88,12 +88,12 @@ class ReadingForm:
     fields: tuple[tuple[str, str], ...]  # every field of the form as it comes
 
 
-_DAY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
-_AMOUNT = re.compile(r"-?\d{1,9}(?:\.\d{1,4})?")
-_SEQRAC = re.compile(r"/client/mes_factures/(\d{1,12})")
-PDF_PATH = re.compile(r"/client/mes_factures/(\d{1,15})/pdf")
+_DAY = re.compile(r"(\d{2})/(\d{2})/(\d{4})", re.ASCII)
+_AMOUNT = re.compile(r"-?\d{1,9}(?:\.\d{1,4})?", re.ASCII)
+_SEQRAC = re.compile(r"/client/mes_factures/(\d{1,12})", re.ASCII)
+PDF_PATH = re.compile(r"/client/mes_factures/(\d{1,15})/pdf", re.ASCII)
 _WAITING = re.compile(r"IS_WAITING_INDEX\s*=\s*(true|false)\b")
-_INDEX = re.compile(r"(\d{1,9})\s*m³")
+_INDEX = re.compile(r"(\d{1,9})\s*m³", re.ASCII)
 _MONTHS = {
     "janvier": 1,
     "février": 2,
@@ -111,7 +111,7 @@ _MONTHS = {
     "décembre": 12,
     "decembre": 12,
 }
-_LONG_DAY = re.compile(r"(\d{1,2})\s+([a-zéû]+)\s+(\d{4})")
+_LONG_DAY = re.compile(r"(\d{1,2})\s+([a-zéû]+)\s+(\d{4})", re.ASCII)
 
 
 def is_login_page(markup: str) -> bool:
@@ -151,7 +151,7 @@ def long_day(text: str) -> date | None:
 
 def month_of(text: str) -> date | None:
     """Read a month written out, such as "février 2027", as its first day."""
-    match = re.search(r"([a-zéû]+)\s+(\d{4})", text.lower())
+    match = re.search(r"([a-zéû]+)\s+(\d{4})", text.lower(), re.ASCII)
     if match is None or match.group(1) not in _MONTHS or match.group(2) == "0000":
         return None
     return date(int(match.group(2)), _MONTHS[match.group(1)], 1)

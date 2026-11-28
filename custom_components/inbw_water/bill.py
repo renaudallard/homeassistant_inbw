@@ -54,20 +54,24 @@ MILLI = 0.0011
 # Advances in a year at most: monthly.
 MAX_ADVANCES = 12
 
-_NUMBER = re.compile(r"-?\d{1,3}(?:\.\d{3})*(?:,\d+)?")
-_INTEGER = re.compile(r"\d{1,3}(?:\.\d{3})*")
-_CODE = re.compile(r"\((\d)\)")
-_SHORT_DAY = re.compile(r"(\d{2})/(\d{2})/(\d{2})")
+# ASCII digits only, of a bounded length: int() reads any script's digits,
+# and a long enough number would overflow, or read as infinity.
+_NUMBER = re.compile(r"-?\d{1,3}(?:\.\d{3}){0,3}(?:,\d{1,6})?", re.ASCII)
+_INTEGER = re.compile(r"\d{1,3}(?:\.\d{3}){0,3}", re.ASCII)
+_CODE = re.compile(r"\((\d)\)", re.ASCII)
+_SHORT_DAY = re.compile(r"(\d{2})/(\d{2})/(\d{2})", re.ASCII)
 _READING = re.compile(
     r"(?P<meter>\d{4,15}) (?P<start>\d{2} ?/ ?\d{2} ?/ ?\d{2}) \S{1,2} "
     r"(?P<end>\d{2} ?/ ?\d{2} ?/ ?\d{2}) (?P<days>\d{1,4}) "
-    r"(?P<first>\d{1,3}(?:\.\d{3})*) \S{1,2} (?P<last>\d{1,3}(?:\.\d{3})*) "
-    r"(?P<how>[^\d].{0,80}?) (?P<volume>\d{1,3}(?:\.\d{3})*)"
+    r"(?P<first>\d{1,3}(?:\.\d{3}){0,3}) \S{1,2} "
+    r"(?P<last>\d{1,3}(?:\.\d{3}){0,3}) "
+    r"(?P<how>[^\d].{0,80}?) (?P<volume>\d{1,3}(?:\.\d{3}){0,3})",
+    re.ASCII,
 )
-_TARIFF_DAY = re.compile(r"au tarif du (\d{2})\.(\d{2})\.(\d{4})")
-_TARIFF_YEAR = re.compile(r"au tarif (\d{4})\b")
-_TIER = re.compile(r"\b(CVD|CVA) - tranche (\d)\b")
-_RATE = re.compile(r"(\d{1,2}) %")
+_TARIFF_DAY = re.compile(r"au tarif du (\d{2})\.(\d{2})\.(\d{4})", re.ASCII)
+_TARIFF_YEAR = re.compile(r"au tarif (\d{4})\b", re.ASCII)
+_TIER = re.compile(r"\b(CVD|CVA) - tranche (\d)\b", re.ASCII)
+_RATE = re.compile(r"(\d{1,2}) %", re.ASCII)
 
 UNITS = {"m³": "m³", "j": "day"}
 SECTIONS = (
