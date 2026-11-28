@@ -8,8 +8,8 @@ on:
     - cron: "23 4 * * 1"
   workflow_dispatch:
 
-# They run code they do not pin, and install packages: no write token,
-# and no token left in the checkout.
+# The action pulls an image it does not pin: no write token, and no token
+# left in the checkout.
 permissions:
   contents: read
 
@@ -18,7 +18,7 @@ jobs:
     name: Validate the integration
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: home-assistant/actions/hassfest@master
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
