@@ -93,7 +93,7 @@ def test_a_bill_on_the_card_agrees() -> None:
             months_on_stand_in_card=["2025-11", "2025-12"],
         ),
     )
-    # The 2025 fund rate is older than any card held, so it is not judged.
+    # The 2025 fund is in force on days only a stand-in card prices: not judged.
     assert found.unchecked == ["Contribution fonds social de l'eau au tarif 2025"]
     assert found.lines_off == []
     # The fees are the bill's own 365 days on the card in force on 1 November.
@@ -172,6 +172,24 @@ def test_a_fee_billed_past_the_days_takes_the_newest_card() -> None:
     )
     off = {line["kind"] for line in found.lines_off}
     assert "fee_distribution" in off
+
+
+def test_a_fee_on_a_stand_in_card_is_not_judged() -> None:
+    """Days priced on a card not their own judge no line, fees included."""
+    bill = _bill()
+    periods = [
+        period("2025-11-20", "2025-12-31", fse_eur_per_m3=0.0332, cva_eur_per_m3=2.615),
+        period(
+            "2026-01-01",
+            "2026-11-17",
+            stand_in=True,
+            fse_eur_per_m3=0.0332,
+            cva_eur_per_m3=2.615,
+        ),
+    ]
+    found = check_bill(bill, answer(periods, VOLUMETRIC))
+    assert found.lines_off == []
+    assert {"Redevance annuelle (30xCVA / 365j)"} <= set(found.unchecked)
 
 
 @pytest.mark.parametrize(

@@ -151,15 +151,18 @@ def rate(kind: str, card: Card) -> float | None:
 
 
 def _fee_card(line: BillLine, found: list[Card]) -> Card | None:
-    """Return the card in force on the first day of a fee line."""
+    """Return the card in force on the first day of a fee line.
+
+    None when there is none, or only one standing in for that day.
+    """
     if line.start is None:
         return None
     first = date.fromisoformat(line.start)
-    for card in found:
-        if card.start <= first <= card.end:
-            return card
-    # Billed ahead past the bill's days: the newest card is the one in force.
-    return found[-1] if first > found[-1].end else None
+    card = next((card for card in found if card.start <= first <= card.end), None)
+    if card is None and first > found[-1].end:
+        # Billed ahead past the bill's days: the newest card is the one in force.
+        card = found[-1]
+    return card if card is not None and not card.stand_in else None
 
 
 def _tariff_days(
