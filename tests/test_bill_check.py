@@ -212,6 +212,14 @@ def test_a_fee_on_a_stand_in_card_is_not_judged() -> None:
             "periods": [period("2025-11-20", "2026-11-17")],
             "months_on_stand_in_card": 3,
         },
+        {
+            "region": "wallonia",
+            "periods": [period("2025-11-20", "2026-11-17", cvd_eur_per_m3=10**400)],
+        },
+        {
+            "region": "wallonia",
+            "periods": [period("2025-11-20", "2026-11-17", cvd_eur_per_m3=1e308)],
+        },
     ],
 )
 def test_an_answer_of_another_shape_is_refused(bad: dict[str, Any]) -> None:

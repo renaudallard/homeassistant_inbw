@@ -59,6 +59,8 @@ from .const import DISAGREE_EUR, DISAGREE_SHARE
 
 # The bill prints unit prices to five decimals.
 PRICE_SLACK = 0.0000051
+# Past any rate or cost of a household bill, in EUR.
+MAX_FIGURE = 1_000_000.0
 
 
 class BillCheckError(Exception):
@@ -106,10 +108,15 @@ class BillCheck:
 def _float(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise BillCheckError("the price entry answered without a figure")
-    # A NaN fails every comparison, so a line priced on one would never be off.
-    if not math.isfinite(value):
+    try:
+        number = float(value)
+    except OverflowError:
+        raise BillCheckError("the price entry answered without a figure") from None
+    # A NaN fails every comparison, so a line priced on one would never be
+    # off; one past any price would add up to infinity or NaN.
+    if not math.isfinite(number) or abs(number) > MAX_FIGURE:
         raise BillCheckError("the price entry answered without a figure")
-    return float(value)
+    return number
 
 
 def cards(answer: dict[str, Any]) -> list[Card]:
