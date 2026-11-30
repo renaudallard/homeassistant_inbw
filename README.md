@@ -221,6 +221,10 @@ sent by itself. A reading below the last index billed is refused before it
 is sent, and once a yearly bill gives the pace, so is one far above what it
 allows, such as litres shown without their unit.
 
+The form has not been seen yet while inBW asks for a reading, so no reading
+has been sent this way so far. After pressing, check on mon-eau.inbw.be that
+the reading arrived, and open an issue if it did not.
+
 ## Diagnostics and privacy
 
 *Download diagnostics* on the entry shows, per connection, what was read and
@@ -232,6 +236,8 @@ the login's own session, read inside Home Assistant and sent nowhere else.
 
 - Only bills in French have been seen; inBW bills in French.
 - The bill check reads the Walloon rules only, which are the ones inBW bills.
+- Sending a reading is untested during a real request, see
+  [Sending a meter reading](#sending-a-meter-reading).
 - The layout read is the one of inBW's yearly bills from 2023 to 2026. A new
   layout is refused, with the row it does not know in `last_error`; please
   open an issue with it.
