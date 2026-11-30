@@ -51,14 +51,8 @@ from homeassistant.helpers import device_registry as dr, selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import InbwAuthError, InbwClient, InbwConnectionError, InbwSignInError
-from .const import (
-    CONF_CONNECTIONS,
-    CONF_METER,
-    CONF_PRICE_ENTRY,
-    DOMAIN,
-    PRICE_DOMAIN,
-    PRICE_UTILITY,
-)
+from .const import CONF_CONNECTIONS, CONF_METER, CONF_PRICE_ENTRY, DOMAIN, PRICE_DOMAIN
+from .coordinator import default_price_entry
 from .portal import Connection
 
 _LOGGER = logging.getLogger(__name__)
@@ -267,16 +261,6 @@ class InbwConfigFlow(ConfigFlow, domain=DOMAIN):
         return InbwOptionsFlow()
 
 
-def _default_price_entry(hass: HomeAssistant) -> str | None:
-    """Return the only be_water_prices entry for inBW, if there is one."""
-    found = [
-        entry.entry_id
-        for entry in hass.config_entries.async_entries(PRICE_DOMAIN)
-        if entry.data.get("utility") == PRICE_UTILITY
-    ]
-    return found[0] if len(found) == 1 else None
-
-
 class InbwOptionsFlow(OptionsFlow):
     """Set the meter sensor and the price entry of a connection."""
 
@@ -338,7 +322,7 @@ class InbwOptionsFlow(OptionsFlow):
         # Suggested only the first time: a price entry cleared on purpose
         # does not come back.
         if self._connection not in stored and (
-            default := _default_price_entry(self.hass)
+            default := default_price_entry(self.hass)
         ):
             current[CONF_PRICE_ENTRY] = default
         found = self.config_entry.runtime_data.connections[self._connection]

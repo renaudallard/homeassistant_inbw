@@ -58,7 +58,7 @@
         },
         "data_description": {
           "meter": "Een sensor met de meterstand, zoals de meter die toont.",
-          "price_entry": "Een entry van be_water_prices voor inBW."
+          "price_entry": "Een entry van be_water_prices voor inBW. Leeg gelaten wordt de factuur niet getoetst."
         }
       }
     },

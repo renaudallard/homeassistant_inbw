@@ -88,6 +88,16 @@ ERROR_CHARS = 300
 BELGIUM = ZoneInfo("Europe/Brussels")
 
 
+def default_price_entry(hass: HomeAssistant) -> str | None:
+    """Return the only be_water_prices entry for inBW, if there is one."""
+    found = [
+        entry.entry_id
+        for entry in hass.config_entries.async_entries(PRICE_DOMAIN)
+        if entry.data.get("utility") == PRICE_UTILITY
+    ]
+    return found[0] if len(found) == 1 else None
+
+
 @dataclass(slots=True)
 class ConnectionState:
     """What is known of one connection, and why the rest is not."""
@@ -225,6 +235,19 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
         found: dict[str, Any] = self.config_entry.options.get(CONF_CONNECTIONS, {}).get(
             connection, {}
         )
+        return found
+
+    def price_entry(self, connection: str) -> str | None:
+        """Return the price entry a connection's bill is checked against.
+
+        A connection never configured takes the only be_water_prices entry
+        for inBW, as the options flow suggests it; a configured one keeps
+        what was picked there, nothing included.
+        """
+        stored = self.config_entry.options.get(CONF_CONNECTIONS, {})
+        if connection not in stored:
+            return default_price_entry(self.hass)
+        found: str | None = stored[connection].get(CONF_PRICE_ENTRY)
         return found
 
     def _newest(self, connection: str) -> YearlyBill | None:
@@ -424,7 +447,7 @@ class InbwCoordinator(DataUpdateCoordinator[dict[str, ConnectionState]]):
 
     async def _async_check(self, state: ConnectionState) -> None:
         bill = state.bill
-        entry_id = self.options(state.connection.id).get(CONF_PRICE_ENTRY)
+        entry_id = self.price_entry(state.connection.id)
         if bill is None:
             state.check_error = "no bill to check"
             return

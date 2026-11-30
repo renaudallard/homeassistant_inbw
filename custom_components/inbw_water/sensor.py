@@ -36,7 +36,6 @@ from homeassistant.components.sensor import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_PRICE_ENTRY
 from .coordinator import ConnectionState, InbwConfigEntry, InbwCoordinator
 from .entity import InbwEntity
 
@@ -75,7 +74,7 @@ def _difference_attributes(
     state: ConnectionState, coordinator: InbwCoordinator
 ) -> dict[str, Any]:
     check = state.check
-    entry = coordinator.options(state.connection.id).get(CONF_PRICE_ENTRY)
+    entry = coordinator.price_entry(state.connection.id)
     if check is None:
         return {"price_entry": entry, "last_error": state.check_error}
     return {

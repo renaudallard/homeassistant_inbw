@@ -494,6 +494,45 @@ async def test_a_price_entry_for_another_utility_is_not_asked(
     assert "not for inBW" in difference.attributes["last_error"]
 
 
+async def test_an_unconfigured_connection_takes_the_only_price_entry(
+    hass: HomeAssistant,
+) -> None:
+    """Without options the bill is checked against the one inBW entry."""
+    calls: list[dict[str, Any]] = []
+    price = _price_entry(hass, calls)
+    await _setup(hass)
+    assert calls[0]["entry_id"] == price.entry_id
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    assert difference.state != "unknown"
+    assert difference.attributes["price_entry"] == price.entry_id
+    disagrees = hass.states.get(f"binary_sensor.{PREFIX}_bill_disagrees")
+    assert disagrees is not None
+    assert disagrees.state == "off"
+
+
+@pytest.mark.parametrize(
+    ("options", "entries"),
+    [
+        ({CONF_CONNECTIONS: {"4242": {CONF_METER: "sensor.water"}}}, 1),
+        (None, 2),
+    ],
+)
+async def test_no_price_entry_is_taken_when_it_is_not_plain(
+    hass: HomeAssistant, options: dict[str, Any] | None, entries: int
+) -> None:
+    """A price entry cleared in the options, or two to pick from, check nothing."""
+    calls: list[dict[str, Any]] = []
+    for _ in range(entries):
+        _price_entry(hass, calls)
+    await _setup(hass, options)
+    assert calls == []
+    difference = hass.states.get(f"sensor.{PREFIX}_bill_difference")
+    assert difference is not None
+    assert difference.attributes["price_entry"] is None
+    assert "no price entry" in difference.attributes["last_error"]
+
+
 async def test_the_button_sends_only_when_asked(hass: HomeAssistant) -> None:
     """No meter, or no request, fails with why; a request sends whole m³."""
     entry = await _setup(hass)

@@ -67,8 +67,9 @@ connection the account lists gets a device, named after its meter.
   use.
 - **be_water_prices entry.** An entry of the
   [Belgian water prices](https://github.com/renaudallard/homeassistant_be_water_prices)
-  integration for inBW, to check the yearly bill against. When there is only
-  one, it is suggested.
+  integration for inBW, to check the yearly bill against. A connection not
+  configured yet uses the inBW entry when there is exactly one. Leave the
+  field empty to check no bill.
 
 The entry is titled with a masked form of your email address, such as
 `s•••@e•••.com`, because Home Assistant writes entry titles into its own log
@@ -142,9 +143,10 @@ The `lines` and `readings` are not written to the history.
 
 ## Checking the bill
 
-With a be_water_prices entry set, each new bill is priced by that entry's
-`bill_cost` action: what the bill's volume costs over the bill's days, card
-by card. That action came with be_water_prices 2026.11.3.
+With a be_water_prices entry set, or found as the only one for inBW, each
+new bill is priced by that entry's `bill_cost` action: what the bill's
+volume costs over the bill's days, card by card. That action came with
+be_water_prices 2026.11.3.
 
 - **Line by line.** Each line's unit price is held against the rate the
   Walloon rules give it on a card in force during the bill: half the CVD for
@@ -169,8 +171,8 @@ its gap in unit price times its quantity with VAT, or the difference, come
 to more than 5 EUR or 1 % of the bill, whichever is more. Its attributes give
 `lines_off` (each with the `eur` it moves), `lines_off_eur`, `difference`
 and `threshold`. Both show nothing, with the reason in `last_error`, while
-no entry is set, or the one set is not loaded, not for inBW, or too old to
-price a bill.
+there is no entry to use, or the one used is not loaded, not for inBW, or
+too old to price a bill.
 
 be_water_prices bills the first tier pro rata of each card's days, as the rules
 on the bill say. inBW rounds it to whole m³ and, when a tariff changes during
@@ -195,7 +197,7 @@ come out near 0:
   over the days left; without one, the last period's daily volume over the
   whole period.
 - **The price** is the card the be_water_prices entry prices yesterday on,
-  when one is set, so the card in force now, else the newest rates the last
+  when there is one, so the card in force now, else the newest rates the last
   bill printed, with a year of fees, as the next yearly bill will bill ahead.
 
 The state is what that bill costs less the advances invoiced since the last

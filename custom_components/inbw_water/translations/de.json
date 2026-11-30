@@ -58,7 +58,7 @@
         },
         "data_description": {
           "meter": "Ein Sensor mit dem Zählerstand, wie ihn der Zähler zeigt.",
-          "price_entry": "Ein Eintrag von be_water_prices für inBW."
+          "price_entry": "Ein Eintrag von be_water_prices für inBW. Leer gelassen wird die Rechnung nicht geprüft."
         }
       }
     },

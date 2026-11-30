@@ -58,7 +58,7 @@
         },
         "data_description": {
           "meter": "A sensor showing the meter's index, as the meter reads it.",
-          "price_entry": "An entry of be_water_prices for inBW."
+          "price_entry": "An entry of be_water_prices for inBW. Left empty, the bill is not checked."
         }
       }
     },

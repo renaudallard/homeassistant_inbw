@@ -58,7 +58,7 @@
         },
         "data_description": {
           "meter": "Un capteur qui donne l'index du compteur, tel que le compteur l'affiche.",
-          "price_entry": "Une entrée de be_water_prices pour inBW."
+          "price_entry": "Une entrée de be_water_prices pour inBW. Laissée vide, la facture n'est pas vérifiée."
         }
       }
     },
