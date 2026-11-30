@@ -41,9 +41,10 @@ Requires Home Assistant **2026.8** or newer.
 
 ### Home Assistant Marketplace or HACS
 
-Add this repository as a custom repository of type *Integration* under
-*Settings > Marketplace* (Home Assistant 2026.11 and later), or in HACS on
-an older version, install **inBW water** and restart Home Assistant.
+Search for **inBW water** under *Settings > Marketplace* (Home Assistant
+2026.11 and later), or in HACS on an older version, install it and restart
+Home Assistant. If it is not listed yet, add this repository as a custom
+repository of type *Integration* first.
 
 ### Manually
 
